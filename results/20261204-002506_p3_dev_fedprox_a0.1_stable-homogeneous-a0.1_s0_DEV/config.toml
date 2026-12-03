@@ -1,0 +1,40 @@
+# Phase 3 base: stable / homogeneous / alpha 0.1, K = 25 (dev laptop), fixed wall-clock budget.
+# Cells in configs/batches/p3_*.toml override strategy, alpha and label.
+name = "p3"
+seed = 0
+model = "mcmahan_cnn"
+image = "fl6g-torch:p1"
+label = "TUNING"
+
+[scenario]
+network = "stable"
+system = "homogeneous"
+alpha = 0.1
+
+[data]
+val_size = 5000
+split_seed = 0
+
+[server]
+memory = "1g"
+threads = 2
+eval_set = "val"
+max_wall_s = 600          # the run stops at the budget (rounds is set high)
+time_budget_s = 600       # accuracy-time area budget, fixed per comparison
+target_accuracy = 0.70    # time-to-target (val), censored if never reached
+port = 7000
+
+[strategy]
+name = "fedavg"
+rounds = 1000
+fraction = 1.0
+min_clients = 2
+round_timeout_s = "auto"
+
+[strategy.client]
+lr = 0.05
+batch_size = 32
+local_steps = 25
+
+[client_defaults]
+memory = "768m"

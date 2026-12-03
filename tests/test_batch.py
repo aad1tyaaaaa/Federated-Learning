@@ -71,10 +71,10 @@ class TestBatch(unittest.TestCase):
             with mock.patch.object(B, "run_cell", fake_run), mock.patch.object(B, "report", lambda *a: ""), \
                     mock.patch("sys.argv", ["batch", bpath]):
                 with self.assertRaises(SystemExit) as e:
-                    B.main()
-                self.assertEqual(e.exception.code, 1)       # seed 1 failed
+                    B.main()                                  # seed 1 fails, retry pass succeeds
+                self.assertEqual(e.exception.code, 0)
                 with self.assertRaises(SystemExit) as e:
-                    B.main()                                  # resume: only seed 1 again
+                    B.main()                                  # resume: nothing left
                 self.assertEqual(e.exception.code, 0)
             self.assertEqual(sorted(calls[:2]), [("a", 0), ("a", 1)])
             self.assertEqual(calls[2:], [("a", 1)])
@@ -82,6 +82,67 @@ class TestBatch(unittest.TestCase):
             self.assertEqual([(r["seed"], r["attempt"], r["status"]) for r in rows if r["seed"] == "1"],
                              [("1", "1", "failed"), ("1", "2", "done")])
             self.assertEqual({r["acc_time_area"] for r in rows if r["status"] == "done"}, {"0.4"})
+
+
+class TestInterference(unittest.TestCase):
+    def test_invalid_runs_are_kept_and_retried(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(B, "REPO", d):
+            os.makedirs(os.path.join(d, "configs"))
+            src = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                               "configs", "phase2_stable_mild_a0.5.toml")
+            with open(src, "rb") as f, open(os.path.join(d, "configs", "c.toml"), "wb") as g:
+                g.write(f.read())
+            bpath = os.path.join(d, "b.toml")
+            with open(bpath, "w") as f:
+                f.write('name = "t"\nmax_host_cpu = 1.0\nmax_attempts = 3\n'
+                        '[[cells]]\nid = "a"\nconfig = "configs/c.toml"\n')
+            loads = iter([1.6, 0.5, 0.4])  # first attempt disturbed, then clean
+
+            def fake_run(cell, name, args, out_dir):
+                rid = f"run{len(os.listdir(os.path.join(d, 'results'))) if os.path.exists(os.path.join(d, 'results')) else 0}"
+                os.makedirs(os.path.join(d, "results", rid))
+                with open(os.path.join(d, "results", rid, "summary.json"), "w") as f:
+                    json.dump({"eval_set": "val", "final_accuracy": 0.5, "metrics": {"acc_time_area": 0.4}}, f)
+                with open(os.path.join(d, "results", rid, "manifest.json"), "w") as f:
+                    json.dump({"label": "DEV", "host_interference": {"other_cpu_cores_mean": next(loads)}}, f)
+                return "done", rid, ""
+
+            ledger = os.path.join(d, "results", "batches", "t", "ledger.csv")
+            with mock.patch.object(B, "run_cell", fake_run), mock.patch.object(B, "report", lambda *a: ""):
+                with mock.patch("sys.argv", ["batch", bpath]), self.assertRaises(SystemExit) as e:
+                    B.main()
+                self.assertEqual(e.exception.code, 0)
+                rows = B.read_ledger(ledger)
+                self.assertEqual([r["status"] for r in rows], ["invalid", "done"])
+                self.assertIn("host interference 1.6", rows[0]["error"])
+                # by hand: invalidate the good one -> runs again (third attempt)
+                with mock.patch("sys.argv", ["batch", bpath, "--invalidate", "a:0=compute 2x"]), \
+                        self.assertRaises(SystemExit):
+                    B.main()
+            rows = B.read_ledger(ledger)
+            self.assertEqual([r["status"] for r in rows], ["invalid", "invalid", "done"])
+            self.assertEqual(rows[1]["error"], "invalidated: compute 2x")
+
+
+class TestHostLoad(unittest.TestCase):
+    def test_sampler_sees_a_busy_host_process(self):
+        import subprocess
+        import sys
+        from emu import hostload
+        if not os.path.exists("/proc/self/stat"):
+            self.skipTest("needs /proc")
+        p = subprocess.Popen([sys.executable, "-c", "import time\nt=time.time()\nwhile time.time()-t<3: pass"])
+        try:
+            h = hostload.HostLoad(0.5)
+            with mock.patch.object(hostload, "_in_container", lambda pid: False):
+                h.start()
+                p.wait()
+                h.stop()
+        finally:
+            p.kill()
+        sm = h.summary()
+        self.assertGreater(sm["other_cpu_cores_max"], 0.7)
+        self.assertTrue(any(t["comm"].startswith("python") for t in sm["top"]), sm["top"])
 
 
 class TestFreeze(unittest.TestCase):

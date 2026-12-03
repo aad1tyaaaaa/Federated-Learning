@@ -24,6 +24,13 @@ Resumable: a cell whose ledger row is `done` and whose summary.json exists is sk
 left `running` by an interrupted batch becomes `interrupted`; failed and interrupted rows
 stay in the ledger and the cell is tried again (a new attempt row).
 
+Host interference: a finished run whose non-experiment host processes used more than
+`max_host_cpu` cores on average (batch file, default 1.0; manifest.host_interference from
+emu/hostload.py; an idle dev-laptop desktop uses ~0.6) is marked `invalid` and run again,
+up to `max_attempts` (default 3) attempts per cell. `--invalidate CELL[:SEED]=REASON` marks
+the latest done attempt of a cell invalid by hand (e.g. runs from before the sampler
+existed, judged by their inflated compute times). Invalid rows stay in the ledger.
+
 Ledger (results/batches/<name>/ledger.csv), one row per attempt: cell, seed, attempt,
 status, run_id, eval_set, final_val_acc / final_test_acc, acc_time_area, time_to_target_s,
 wall_s, stop_reason, versions, bytes_down/up (incl. method extras), started, finished, error.
@@ -47,7 +54,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FIELDS = ["cell", "group", "seed", "attempt", "status", "run_id", "label", "strategy", "eval_set",
           "final_val_acc", "final_test_acc", "acc_time_area", "time_budget_s", "time_to_target_s",
           "wall_s", "stop_reason", "versions", "accepted", "bytes_down_mb", "bytes_up_mb",
-          "extra_down_mb", "extra_up_mb", "started", "finished", "error"]
+          "extra_down_mb", "extra_up_mb", "host_cpu_other", "started", "finished", "error"]
 
 
 def set_path(cfg: dict, dotted: str, value) -> None:
@@ -230,6 +237,8 @@ def main():
     ap.add_argument("--accept-warnings", action="store_true")
     ap.add_argument("--dry-run", action="store_true", help="print the order and what would be skipped")
     ap.add_argument("--report", action="store_true", help="only (re)write report.md and plots")
+    ap.add_argument("--invalidate", action="append", default=[], metavar="CELL[:SEED]=REASON",
+                    help="mark the latest done attempt of a cell invalid (kept in the ledger), then run it again")
     a = ap.parse_args()
     with open(a.batch, "rb") as f:
         batch = tomllib.load(f)
@@ -242,39 +251,64 @@ def main():
     for r in rows:
         if r["status"] == "running":
             r["status"], r["error"] = "interrupted", r.get("error") or "batch stopped during this run"
+    for spec in a.invalidate:
+        key, _, reason = spec.partition("=")
+        cell, _, seed = key.partition(":")
+        done_rows = [r for r in rows if r["cell"] == cell and r["status"] == "done"
+                     and (not seed or int(r["seed"]) == int(seed))]
+        if not done_rows:
+            raise SystemExit(f"--invalidate: no done attempt of {key}")
+        done_rows[-1].update(status="invalid", error=f"invalidated: {reason or 'by hand'}")
+        print(f"[{now()}] invalidated {key} attempt {done_rows[-1]['attempt']}: {reason}", flush=True)
     write_ledger(ledger, rows)
     cells = expand(batch)
     if a.report:
         print(report(batch, out_dir, rows))
         return
-    todo = [c for c in cells if not is_done(rows, c)]
-    print(f"[{now()}] batch {batch['name']}: {len(cells)} cells, {len(cells) - len(todo)} done, "
+    max_cpu = float(batch.get("max_host_cpu", 1.0))
+    max_attempts = int(batch.get("max_attempts", 3))
+
+    def attempts(c):
+        return sum(r["cell"] == c["cell"] and int(r["seed"]) == c["seed"] for r in rows)
+
+    todo = [c for c in cells if not is_done(rows, c) and attempts(c) < max_attempts]
+    print(f"[{now()}] batch {batch['name']}: {len(cells)} cells, {sum(is_done(rows, c) for c in cells)} done, "
           f"{len(todo)} to run; order: {[(c['cell'], c['seed']) for c in todo]}", flush=True)
     if a.dry_run:
         return
-    for i, c in enumerate(todo):
-        attempt = 1 + sum(r["cell"] == c["cell"] and int(r["seed"]) == c["seed"] for r in rows)
-        row = {"cell": c["cell"], "group": c["group"], "seed": c["seed"], "attempt": attempt,
-               "status": "running", "started": now()}
-        rows.append(row)
-        write_ledger(ledger, rows)
-        print(f"[{now()}] ({i + 1}/{len(todo)}) {c['cell']} seed {c['seed']} attempt {attempt}", flush=True)
-        status, run_id, err = run_cell(c, batch["name"], a, out_dir)
-        row.update(status=status, run_id=run_id, error=err, finished=now())
-        if run_id:
-            try:
-                with open(os.path.join(REPO, "results", run_id, "manifest.json")) as f:
-                    row["label"] = json.load(f).get("label")
-            except (OSError, ValueError):
-                pass
-        if status == "done":
-            try:
-                row.update(summarize(run_id))
-            except (OSError, ValueError, KeyError) as e:
-                row.update(status="failed", error=f"summary unreadable: {e}")
-        write_ledger(ledger, rows)
-        print(f"[{now()}]   -> {row['status']} {run_id} area={row.get('acc_time_area')} "
-              f"final={row.get('final_val_acc') or row.get('final_test_acc')} {err}", flush=True)
+    while todo:
+        for i, c in enumerate(todo):
+            attempt = 1 + attempts(c)
+            row = {"cell": c["cell"], "group": c["group"], "seed": c["seed"], "attempt": attempt,
+                   "status": "running", "started": now()}
+            rows.append(row)
+            write_ledger(ledger, rows)
+            print(f"[{now()}] ({i + 1}/{len(todo)}) {c['cell']} seed {c['seed']} attempt {attempt}", flush=True)
+            status, run_id, err = run_cell(c, batch["name"], a, out_dir)
+            row.update(status=status, run_id=run_id, error=err, finished=now())
+            if run_id:
+                try:
+                    with open(os.path.join(REPO, "results", run_id, "manifest.json")) as f:
+                        man = json.load(f)
+                    row["label"] = man.get("label")
+                    row["host_cpu_other"] = (man.get("host_interference") or {}).get("other_cpu_cores_mean", "")
+                except (OSError, ValueError):
+                    pass
+            if status == "done":
+                try:
+                    row.update(summarize(run_id))
+                except (OSError, ValueError, KeyError) as e:
+                    row.update(status="failed", error=f"summary unreadable: {e}")
+            if row["status"] == "done" and row.get("host_cpu_other") not in ("", None) \
+                    and float(row["host_cpu_other"]) > max_cpu:
+                row.update(status="invalid", error=f"host interference {row['host_cpu_other']} cores > {max_cpu}")
+            write_ledger(ledger, rows)
+            print(f"[{now()}]   -> {row['status']} {run_id} area={row.get('acc_time_area')} "
+                  f"final={row.get('final_val_acc') or row.get('final_test_acc')} {row.get('error') or ''}",
+                  flush=True)
+        todo = [c for c in cells if not is_done(rows, c) and attempts(c) < max_attempts]
+        if todo:
+            print(f"[{now()}] retry pass: {[(c['cell'], c['seed']) for c in todo]}", flush=True)
     print(report(batch, out_dir, rows), flush=True)
     sys.exit(1 if any(not is_done(rows, c) for c in cells) else 0)
 

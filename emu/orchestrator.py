@@ -38,7 +38,7 @@ import sys
 import time
 import tomllib
 
-from . import calibrate, host_profile, links, presets, runlength, timeline
+from . import calibrate, host_profile, hostload, links, presets, runlength, timeline
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # stated tolerance: an event is on time if its command finished within 1 s of the planned
@@ -448,6 +448,8 @@ class Run:
         containers = {r["cid"]: r["container"] for r in self.client_rows}
         base = {r["cid"]: (r["up"], r["down"]) for r in self.client_rows}
         t0 = time.monotonic()
+        self.hostload = hostload.HostLoad()
+        self.hostload.start()
         open(os.path.join(self.out, "control", "start"), "w").close()
         self.manifest["start_signal_unix"] = time.time()
         if tl["events"]:
@@ -466,6 +468,8 @@ class Run:
                 time.sleep(2)
             raise OrchestratorError("server did not finish in time")
         finally:
+            self.hostload.stop()
+            self.manifest["host_interference"] = self.hostload.summary()
             if self.runner:
                 self.runner.stop()
                 self.runner.join(30)

@@ -1,0 +1,126 @@
+# Phase 3 (3g) DEV comparison (dev laptop; NOT for the report): FedAvg vs FedProx (frozen mu)
+# vs SCAFFOLD vs FedNova at alpha 100 / 0.5 / 0.1, stable / homogeneous, K = 25, 600 s budget,
+# seed 0, evaluated on val.
+#   python3 -m emu.batch configs/batches/p3_dev_compare.toml --accept-warnings
+name = "p3_dev"
+order_seed = 1
+
+[[cells]]
+id = "fedavg_a100"
+config = "configs/p3/base.toml"
+seeds = [0]
+group = "alpha100"
+[cells.set]
+"label" = "DEV"
+"scenario.alpha" = 100
+
+[[cells]]
+id = "fedprox_a100"
+config = "configs/p3/base.toml"
+seeds = [0]
+group = "alpha100"
+[cells.set]
+"label" = "DEV"
+"scenario.alpha" = 100
+"strategy.name" = "fedprox"
+"strategy.mu" = "@frozen:fedprox.mu"
+
+[[cells]]
+id = "scaffold_a100"
+config = "configs/p3/base.toml"
+seeds = [0]
+group = "alpha100"
+[cells.set]
+"label" = "DEV"
+"scenario.alpha" = 100
+"strategy.name" = "scaffold"
+
+[[cells]]
+id = "fednova_a100"
+config = "configs/p3/base.toml"
+seeds = [0]
+group = "alpha100"
+[cells.set]
+"label" = "DEV"
+"scenario.alpha" = 100
+"strategy.name" = "fednova"
+
+[[cells]]
+id = "fedavg_a0.5"
+config = "configs/p3/base.toml"
+seeds = [0]
+group = "alpha0.5"
+[cells.set]
+"label" = "DEV"
+"scenario.alpha" = 0.5
+
+[[cells]]
+id = "fedprox_a0.5"
+config = "configs/p3/base.toml"
+seeds = [0]
+group = "alpha0.5"
+[cells.set]
+"label" = "DEV"
+"scenario.alpha" = 0.5
+"strategy.name" = "fedprox"
+"strategy.mu" = "@frozen:fedprox.mu"
+
+[[cells]]
+id = "scaffold_a0.5"
+config = "configs/p3/base.toml"
+seeds = [0]
+group = "alpha0.5"
+[cells.set]
+"label" = "DEV"
+"scenario.alpha" = 0.5
+"strategy.name" = "scaffold"
+
+[[cells]]
+id = "fednova_a0.5"
+config = "configs/p3/base.toml"
+seeds = [0]
+group = "alpha0.5"
+[cells.set]
+"label" = "DEV"
+"scenario.alpha" = 0.5
+"strategy.name" = "fednova"
+
+[[cells]]
+id = "fedavg_a0.1"
+config = "configs/p3/base.toml"
+seeds = [0]
+group = "alpha0.1"
+[cells.set]
+"label" = "DEV"
+"scenario.alpha" = 0.1
+
+[[cells]]
+id = "fedprox_a0.1"
+config = "configs/p3/base.toml"
+seeds = [0]
+group = "alpha0.1"
+[cells.set]
+"label" = "DEV"
+"scenario.alpha" = 0.1
+"strategy.name" = "fedprox"
+"strategy.mu" = "@frozen:fedprox.mu"
+
+[[cells]]
+id = "scaffold_a0.1"
+config = "configs/p3/base.toml"
+seeds = [0]
+group = "alpha0.1"
+[cells.set]
+"label" = "DEV"
+"scenario.alpha" = 0.1
+"strategy.name" = "scaffold"
+
+[[cells]]
+id = "fednova_a0.1"
+config = "configs/p3/base.toml"
+seeds = [0]
+group = "alpha0.1"
+[cells.set]
+"label" = "DEV"
+"scenario.alpha" = 0.1
+"strategy.name" = "fednova"

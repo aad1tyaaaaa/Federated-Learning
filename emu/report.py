@@ -126,6 +126,11 @@ def write(run: str) -> str:
           f"- traffic: sent {s.get('bytes_sent', 0) / 1e6:.1f} MB, received {s.get('bytes_recv', 0) / 1e6:.1f} MB",
           f"- peak memory (MB): clients {m.get('client_memory_peak_mb')}, "
           f"server {s.get('server_cgroup', {}).get('memory_peak_mb')}"]
+    hi = m.get("host_interference") or {}
+    if hi:
+        L.append(f"- host interference (CPU of non-experiment processes, emu/hostload.py): mean "
+                 f"{hi.get('other_cpu_cores_mean')} cores, max {hi.get('other_cpu_cores_max')}; top "
+                 + ", ".join(f"{t['comm']} {t['cores_mean']}" for t in hi.get("top", [])))
     if m.get("warnings"):
         L += ["", "Warnings:"] + [f"- {w}" for w in m["warnings"]]
     out = os.path.join(run, "report.md")

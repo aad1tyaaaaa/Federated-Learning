@@ -1,0 +1,241 @@
+{
+ "run_id": "20261204-003644_p3_dev_scaffold_a100_stable-homogeneous-a100_s0_DEV",
+ "strategy": {
+  "name": "scaffold",
+  "params": {
+   "name": "scaffold",
+   "rounds": 1000,
+   "fraction": 1.0,
+   "min_clients": 2,
+   "round_timeout_s": 75.4,
+   "client": {
+    "lr": 0.05,
+    "batch_size": 32,
+    "local_steps": 25
+   },
+   "num_clients": 4,
+   "weighting": "uniform"
+  }
+ },
+ "stop_reason": "time_budget",
+ "versions": 23,
+ "t_end_s": 601.005,
+ "t_start_unix": 1796324890.2538252,
+ "eval_set": "val",
+ "counters": {
+  "joins": 4,
+  "dispatched": 96,
+  "accepted": 95,
+  "commits": 23,
+  "leaves": 3
+ },
+ "bytes_sent": 1277584792,
+ "bytes_recv": 1264290943,
+ "model_bytes": 6653480,
+ "traffic": {
+  "bytes_down": 1277584792,
+  "bytes_up": 1264290943,
+  "extra_down": 638734080,
+  "extra_up": 632080600,
+  "per_client": {
+   "0": {
+    "up": 319401208,
+    "down": 319397459,
+    "extra_down": 159683520,
+    "extra_up": 159683520
+   },
+   "1": {
+    "up": 319400873,
+    "down": 319397136,
+    "extra_down": 159683520,
+    "extra_up": 159683520
+   },
+   "2": {
+    "up": 319399443,
+    "down": 319396024,
+    "extra_down": 159683520,
+    "extra_up": 159683520
+   },
+   "3": {
+    "down": 319394173,
+    "up": 306089419,
+    "extra_down": 159683520,
+    "extra_up": 153030040
+   }
+  }
+ },
+ "metrics": {
+  "time_budget_s": 600.0,
+  "acc_time_area": 0.7051020547999999,
+  "final_accuracy": 0.8176,
+  "time_to_target": {
+   "target": 0.7,
+   "t_s": 151.6766,
+   "version": 6,
+   "censored": false
+  },
+  "accepted_by_client": {
+   "0": 24,
+   "1": 24,
+   "2": 24,
+   "3": 23
+  },
+  "achieved_slowdown": {
+   "0": {
+    "step_ms": 119.58,
+    "achieved": 1.547,
+    "target": 1.0,
+    "n_tasks": 24
+   },
+   "1": {
+    "step_ms": 80.29,
+    "achieved": 1.039,
+    "target": 1.0,
+    "n_tasks": 24
+   },
+   "2": {
+    "step_ms": 74.27,
+    "achieved": 0.961,
+    "target": 1.0,
+    "n_tasks": 24
+   },
+   "3": {
+    "step_ms": 72.55,
+    "achieved": 0.939,
+    "target": 1.0,
+    "n_tasks": 23
+   }
+  }
+ },
+ "final_accuracy": 0.8176,
+ "final_version_evaluated": 23,
+ "best_accuracy": 0.8176,
+ "timing": {
+  "clock": "unix time on the shared host clock (see fl/server.py)",
+  "clients": {
+   "0": {
+    "download_s": {
+     "median": 1.161,
+     "total": 31.39
+    },
+    "queue_s": {
+     "median": 0.007,
+     "total": 0.26
+    },
+    "compute_s": {
+     "median": 2.99,
+     "total": 66.43
+    },
+    "upload_s": {
+     "median": 1.162,
+     "total": 28.0
+    },
+    "turnaround_s": {
+     "median": 5.418,
+     "total": 128.17
+    },
+    "idle_wait_s": {
+     "median": 19.566,
+     "total": 455.34
+    },
+    "n_tasks": 24
+   },
+   "1": {
+    "download_s": {
+     "median": 2.321,
+     "total": 58.52
+    },
+    "queue_s": {
+     "median": 0.008,
+     "total": 0.2
+    },
+    "compute_s": {
+     "median": 2.007,
+     "total": 52.66
+    },
+    "upload_s": {
+     "median": 2.295,
+     "total": 55.23
+    },
+    "turnaround_s": {
+     "median": 6.725,
+     "total": 168.17
+    },
+    "idle_wait_s": {
+     "median": 18.179,
+     "total": 417.54
+    },
+    "n_tasks": 24
+   },
+   "2": {
+    "download_s": {
+     "median": 5.74,
+     "total": 139.61
+    },
+    "queue_s": {
+     "median": 0.009,
+     "total": 0.23
+    },
+    "compute_s": {
+     "median": 1.857,
+     "total": 47.56
+    },
+    "upload_s": {
+     "median": 5.678,
+     "total": 136.28
+    },
+    "turnaround_s": {
+     "median": 13.352,
+     "total": 325.03
+    },
+    "idle_wait_s": {
+     "median": 11.608,
+     "total": 267.35
+    },
+    "n_tasks": 24
+   },
+   "3": {
+    "download_s": {
+     "median": 11.43,
+     "total": 266.26
+    },
+    "queue_s": {
+     "median": 0.008,
+     "total": 0.2
+    },
+    "compute_s": {
+     "median": 1.814,
+     "total": 44.23
+    },
+    "upload_s": {
+     "median": 11.348,
+     "total": 261.45
+    },
+    "turnaround_s": {
+     "median": 24.669,
+     "total": 573.45
+    },
+    "idle_wait_s": {
+     "median": 0.231,
+     "total": 5.62
+    },
+    "n_tasks": 23
+   }
+  },
+  "aggregation_s": {
+   "median": 0.1383,
+   "total": 3.318
+  },
+  "round_s": {
+   "median": 24.745,
+   "min": 24.682,
+   "max": 28.244
+  }
+ },
+ "server_cgroup": {
+  "memory_peak_mb": 665.7,
+  "cpu_usage_s": 299.86,
+  "nr_throttled": 0,
+  "throttled_s": 0.0
+ }
+}
