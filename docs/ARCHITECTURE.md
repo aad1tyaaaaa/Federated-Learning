@@ -232,6 +232,10 @@ run takes ≈ 40·T_round. See PROGRESS.md (Phase 2, 2g) for numbers and sizing 
 - Batches (`emu/batch.py`): (config, seed) cells with dotted overrides, run one at a time in
   a seeded random order; resumable; `results/batches/<name>/ledger.csv` keeps every attempt
   (failed ones too), `report.md` + plots per group. Labels: SMOKE, CHECK, TUNING, DEV.
+  Host QC: `emu/hostload.py` samples /proc for CPU used outside the containers during each
+  run; mean > `max_host_cpu` → attempt `invalid` and the cell is rerun (up to
+  `max_attempts`); > `qc_slow_pct` % of rounds above 1.07x the run's p25 round →
+  `qc = host-disturbed` (kept, flagged). `--invalidate CELL=REASON` marks a done attempt by hand.
 - Tuned values are frozen in `configs/frozen.toml` (`emu/freeze.py`) with the selection table.
 
 ## 5. Repo layout

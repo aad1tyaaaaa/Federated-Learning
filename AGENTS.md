@@ -121,6 +121,12 @@ profile, so dev benchmarks are not representative.
     accuracy-vs-wall-clock area / budget, final accuracy, time to target (censored if never
     reached), accepted updates per client and bytes up/down including method extras
     (`fl/metrics.py`).
+15. Host interference QC (`emu/hostload.py`, `emu/batch.py`): every run records CPU used by
+    non-container host processes (`manifest.host_interference`). A batch marks a run
+    `invalid` and reruns it when the mean exceeds `max_host_cpu` (default 1.0 core), and
+    flags a done run `host-disturbed` in the ledger `qc` column when > `qc_slow_pct`
+    (default 10 %) of its rounds exceed 1.07x its p25 round time. Keep the host idle
+    (no browser video) during batches.
 
 ## Workflow (from the planner)
 

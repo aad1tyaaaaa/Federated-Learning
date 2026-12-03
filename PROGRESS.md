@@ -437,7 +437,7 @@ FedProx mu (TUNING) and a dev comparison of the methods (DEV, not for the report
   updates per client, `traffic` (bytes down/up incl. extras, per client), achieved slowdown.
 - `emu/freeze.py`: selects mu from a tuning ledger and writes `configs/frozen.toml` with the table.
 - Labels: SMOKE / CHECK / TUNING / DEV in manifest and run id; `config_resolved.json` per run.
-- Tests: 79 → 85 (`tests/test_methods.py`, `tests/test_batch.py`, duty-cycle tests): FedProx
+- Tests: 79 → 87 (`tests/test_methods.py`, `tests/test_batch.py`, duty-cycle tests): FedProx
   mu=0 ≡ FedAvg bit-for-bit over TCP; prox gradient by hand; local_train(mu) == autograd of
   the paper's objective; partial-work budget; SCAFFOLD frozen ≡ uniform FedAvg bit-for-bit;
   control update and server update by hand; correction term; hash mismatch → reject +
@@ -446,6 +446,123 @@ FedProx mu (TUNING) and a dev comparison of the methods (DEV, not for the report
   restarted client keeps its persisted c_i (no resync) and a corrupted one is resynced; a
   lost ACK is resynced; FedNova equal K ≡ FedAvg and unequal tau by hand; fedavg_wait
   waits for a slow client; missing / non-finite extras rejected; metrics by hand; batch
-  order/overrides/resume/ledger; mu selection with ties.
+  order/overrides/resume/ledger; mu selection with ties; host-load sampler; invalid →
+  rerun; slow-round QC flag.
 
-PHASE3_RESULTS_TBD
+- Host interference QC (added during the DEV batch, see below): `emu/hostload.py` samples
+  /proc every 5 s and attributes CPU time to processes outside Docker containers (Docker
+  plumbing and the orchestrator excluded) → `manifest.host_interference` (mean/max cores,
+  top processes). `emu/batch.py`: mean > `max_host_cpu` (default 1.0 core; idle desktop ≈
+  0.5–0.6) → attempt `invalid`, cell rerun in a retry pass (up to `max_attempts` = 3);
+  `--invalidate CELL=REASON` marks a done attempt by hand; ledger columns
+  `host_cpu_other`, `slow_rounds`, `qc`: a run is flagged `host-disturbed` when > 10 %
+  (`qc_slow_pct`) of its rounds after the first exceed 1.07× its p25 round time. Applied to
+  every done row on each batch start / `--report`, so target runs get it automatically.
+
+**Commands**
+```
+python3 -m emu.batch configs/batches/p3_check.toml                 # CHECK, 90 s runs
+sg docker -c 'python3 -m emu.batch configs/batches/p3_tuning.toml'  # TUNING, 6 cells
+python3 -m emu.freeze results/batches/p3_tuning                     # → configs/frozen.toml
+sg docker -c 'python3 -m emu.batch configs/batches/p3_dev_compare.toml'   # DEV, 12 cells
+sg docker -c "python3 -m emu.batch configs/batches/p3_dev_compare.toml --accept-warnings \
+  --invalidate 'fedprox_a0.5=...' --invalidate 'scaffold_a0.5=...' \
+  --invalidate 'fedavg_a0.5=...' --invalidate 'fedprox_a100=...'"     # reruns
+sg docker -c 'python3 -m emu.batch configs/batches/p3_dev_compare.toml --report'
+```
+All runs: stable network, homogeneous system preset, 4 clients, McMahan CNN, K = 25,
+lr from Phase 1, 600 s wall-clock budget, evaluation on the validation split, target 0.70,
+calibration `1394ca20b6ab`. Ledgers, reports and step plots: `results/batches/p3_{tuning,dev}/`.
+
+**Check runs (CHECK, 90 s):** every method ran end to end over real TCP. SCAFFOLD: 3
+versions, extras 106.5 MB down (= one model per task), 0 resyncs, record == client c_i.
+FedNova with `partial_work`: tau varied per client and round (c3 3–6 steps), aggregation
+as specified.
+
+**Tuning (TUNING, α = 0.1, 1 seed)**
+
+| method | area / 600 s | final val acc | t → 0.70 (s) | versions | extras down MB |
+|---|---|---|---|---|---|
+| FedAvg | 0.6989 | 0.8096 | 146.8 | 45 | 0 |
+| FedProx μ = 0.001 | 0.6961 | 0.8050 | 150.4 | 44 | 0 |
+| FedProx μ = 0.01 | 0.6959 | 0.7834 | 152.1 | 43 | 0 |
+| FedProx μ = 0.1 | 0.6954 | 0.8024 | 148.0 | 44 | 0 |
+| FedProx μ = 1 | 0.6527 | 0.7616 | 256.2 | 44 | 0 |
+| SCAFFOLD (eta_l = FedAvg lr) | 0.6490 | 0.7634 | 273.3 | 24 | 658.7 |
+
+- Frozen: **mu = 0.001**. μ ∈ {0.001, 0.01, 0.1} are within the tie tolerance (0.002 area)
+  of each other; the rule picks the smallest. μ = 1 is clearly worse. SCAFFOLD did not
+  diverge (final 0.763 > initial), so eta_l stays the FedAvg lr. `configs/frozen.toml` keeps
+  the table.
+- SCAFFOLD is better per round (val acc at version 10: 0.680 vs 0.640; v20: 0.770 vs 0.727)
+  but worse per wall clock. Rounds are link-bound on the stable preset: c3 download 5.8 s +
+  upload 5.8 s vs compute ≈ 1.6 s; SCAFFOLD sends c with every task and c_i with every update
+  (2× bytes, 11.4 s each way), so rounds take 24.5 s vs 13.2 s and it gets 24 versions in the
+  budget instead of 45.
+- All tuning runs clean (host QC ok, 0 slow rounds). Peak memory: clients 325–396 MB, server
+  519–660 MB (SCAFFOLD highest).
+
+**DEV comparison (DEV, not for the report; 1 seed; latest valid attempt per cell)**
+
+| α | method | area | final val | t → 0.70 (s) | versions | round s | MB down (extras) | QC |
+|---|---|---|---|---|---|---|---|---|
+| 100 | FedAvg | 0.7638 | 0.8412 | 81.3 | 45 | 13.18 | 1218 (0) | ok |
+| 100 | FedProx μ=0.001 | 0.7619 | 0.8502 | 82.7 | 43 | 13.61 | 1171 (0) | ok (3/42), attempt 3 |
+| 100 | FedNova | 0.7558 | 0.8504 | 91.3 | 43 | 13.19 | 1171 (0) | **host-disturbed 9/42** |
+| 100 | SCAFFOLD | 0.7051 | 0.8176 | 151.7 | 23 | 24.75 | 1278 (639) | ok |
+| 0.5 | FedAvg | 0.7236 | 0.8080 | 123.1 | 44 | 13.39 | 1198 (0) | ok, attempt 2 |
+| 0.5 | FedProx | 0.7226 | 0.8084 | 124.0 | 44 | 13.47 | 1198 (0) | ok, attempt 2 |
+| 0.5 | FedNova | 0.7249 | 0.8092 | 121.3 | 44 | 13.21 | 1198 (0) | ok |
+| 0.5 | SCAFFOLD | 0.6749 | 0.7962 | 201.3 | 24 | 24.72 | 1304 (652) | ok, attempt 2 |
+| 0.1 | FedAvg | 0.6971 | 0.8068 | 148.2 | 42 | 13.27 | 1145 (0) | **host-disturbed 16/41** |
+| 0.1 | FedProx | 0.6972 | 0.8050 | 148.8 | 44 | 13.26 | 1198 (0) | ok |
+| 0.1 | FedNova | 0.6977 | 0.8062 | 148.3 | 44 | 13.19 | 1198 (0) | ok |
+| 0.1 | SCAFFOLD | 0.6493 | 0.7634 | 272.9 | 24 | 24.52 | 1318 (659) | ok |
+
+- Per wall clock: FedAvg ≈ FedProx(0.001) ≈ FedNova at every α (differences ≤ 0.008 area,
+  inside run-to-run noise: FedAvg α0.1 TUNING 0.6989 vs DEV 0.6971); SCAFFOLD last at every
+  α, by 0.05 area, for the byte cost above. Per round, SCAFFOLD leads at α = 0.5 and 0.1
+  (v10: 0.736 vs 0.705; 0.680 vs 0.640) and ties at α = 100. Heterogeneity costs FedAvg
+  0.067 area from α 100 → 0.1.
+- FedNova ≡ FedAvg here: fixed K gives equal tau, so the normalisation is the identity
+  (per-version accuracies agree to 0.001). It can only differ with `partial_work` or
+  heterogeneous systems.
+- SCAFFOLD α0.1 DEV (0.6493) reproduces TUNING (0.6490).
+
+**Failed / redone**
+- Host contamination: Firefox video playback (its RDD decoder process at 1–2 cores) ran on
+  the host during the first DEV pass and slowed the pinned client cores. Four cells had
+  client compute medians > 1.25× the clean reference and were invalidated by hand and rerun
+  (fedprox_a0.5 4.45 s vs 1.95 s, scaffold_a0.5 2.91 vs 1.75, fedavg_a0.5 2.64 vs 1.95,
+  fedprox_a100 3.49 vs 1.95). The fedprox_a100 rerun (attempt 2) was again caught by the new
+  automatic check (host load 1.17 cores > 1.0, invalid); attempt 3 passed (0.935 cores,
+  3/42 slow rounds, compute 2.16 s: borderline, kept). All attempts stay in the ledger.
+- Partially disturbed, **not rerun** (planner: DEV runs are not reported): fedavg_a0.1
+  (16/41 rounds > 1.07× the p25 round of 13.2 s) and fednova_a100 (9/42). Flagged
+  `host-disturbed` in the ledger `qc` column and above. Their areas are still close to
+  their clean neighbours (fedavg_a0.1 0.6971 vs TUNING 0.6989).
+- My slip: during fedprox_a0.1 I ran a 12 s busy loop on the host. That run shows 0 slow
+  rounds and normal compute (1.94 s), so it is kept.
+- The first Phase 2 calibration background task (killed by my own `pkill`, exit 144) shows
+  as "failed" in the task panel; irrelevant, calibration was rerun.
+
+**Deviations**
+- Retry pass in `emu/batch.py`: failed/invalid cells are retried after the pass, up to
+  `max_attempts` (not in the prompt).
+- DEV comparison evaluates on the validation split, like tuning (test set kept for reported runs).
+- QC reference is the run's own p25 round time (the prompt said "clean round time"; a per-run
+  p25 needs no separate clean run and is robust when < 25 % of rounds are disturbed).
+- mu tie tolerance 0.002 area (my choice; documented in `emu/freeze.py` and frozen.toml).
+- SCAFFOLD clients upload y and the server computes dy (same bytes as dy, avoids a second
+  float rounding); skipped rounds still apply the accepted dc to c.
+
+**Open questions for the planner**
+1. In homogeneous runs the achieved in-run slowdown is not flat: c0 1.23–1.34×, c3
+   0.80–0.88× of the calibrated value (recorded covariate). Acceptable, or recheck on the target?
+2. On the stable 10 Mbit preset all methods are link-bound, so FedProx/SCAFFOLD/FedNova
+   cannot show their benefits (SCAFFOLD's 2× bytes dominate). Should the Phase 4+ comparison
+   use the heterogeneous system preset / partial work and harsher links so that client
+   drift and unequal tau actually matter?
+3. QC thresholds for the target (max_host_cpu 1.0 core, 10 % of rounds > 1.07×): keep, or
+   re-derive from an idle baseline on the target host?
+

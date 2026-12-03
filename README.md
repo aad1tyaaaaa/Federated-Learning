@@ -36,7 +36,7 @@ hard-coded.
 - [x] Phase 2: emulation layer: per-task timing, CPU calibration, timeline scheduler
       (link changes, Gilbert-Elliott, sleep/blackhole/crash), scenario presets
 - [x] Phase 3: data-heterogeneity methods FedProx, SCAFFOLD, FedNova (+ `fedavg_wait`
-      baseline), run metrics, batch runner, dev tuning and comparison (DEV, not for the report)
+      baseline), run metrics, batch runner with host-load QC, dev tuning (mu = 0.001 frozen) and comparison (DEV, not for the report)
 - [ ] Phase 4+: system heterogeneity / dynamicity methods, target-host experiments, report
 
 ## Running
