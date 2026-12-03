@@ -383,3 +383,69 @@ Severe is compute-bound (c3: 36.8 s compute + 2 × 5.9 s transfer). Options to s
 3. Harsh preset severity: 10 % loss in the bad state caps TCP at ~1 Mbit/s at 80 ms RTT.
    Keep, or soften to e.g. 5 %?
 4. 2g: which option (K = 25, smaller FC, or decide after measuring t₁ on the target)?
+
+## Phase 3: data-heterogeneity methods: FedProx, SCAFFOLD, FedNova (2026-12-03)
+
+**Goal:** FedProx, SCAFFOLD and (optional) FedNova from their original papers on the
+engine, a batch runner and the comparison metrics used from now on, dev-laptop tuning of
+FedProx mu (TUNING) and a dev comparison of the methods (DEV, not for the report).
+
+**Planner decisions on the Phase 2 questions, applied**
+1. No online quota correction (async methods keep clients busy, sync ones idle, so
+   load-dependent quotas would give methods different hardware). The in-run achieved
+   slowdown per client is now in every `summary.json` (`metrics.achieved_slowdown`) and
+   report. Optional duty-cycle calibration added (`python3 -m emu.calibrate --duty K,R`:
+   K steps, then idle until R s since the cycle start; own fingerprint; runs select it with
+   `[calibration] duty = [K, R]`). Not used: only if the target at a fixed frequency still
+   shows > 10 % in-run error.
+2. Harsh timeout stays 3× the healthy round. New baseline `fedavg_wait` (no timeout; a task
+   ends only when answered, rejected, or cancelled by a leave/heartbeat timeout).
+3. Harsh preset softened: good 1 % loss, bad 0.2× rate + 5 % loss (mean loss 2.5 %);
+   outages unchanged. Preset and test updated.
+4. Model stays the McMahan CNN; K = 25 for dev-laptop runs; K for the target after measuring t₁ there.
+
+**Built**
+- 3a FedProx (`fl/strategies/fedprox.py`, `fl/train.py`): the proximal term enters each
+  SGD step as its gradient mu (w − w_t) over trainable parameters, w_t = the received
+  weights (detached). mu = 0 skips it. `partial_work = true` + `work_budget_s`: per-task
+  training time budget, the client stops before the next step once the budget has passed
+  (≥ 1 step) and reports n_steps (`stopped_early`). Default off. Aggregation: n_k-weighted
+  over received updates (= FedAvg; the paper samples by p_k and averages uniformly, the same
+  in expectation under full participation).
+- 3b SCAFFOLD (`fl/strategies/scaffold.py`): option II. Client step uses g − c_i + c;
+  dc = (x − y)/(K·eta_l) − c and c_i+ = c_i + dc, both in float32 on both sides, so the
+  server's record is bit-identical. The server computes dy from the y the client sends
+  (same bytes as dy). x ← x + eta_g·mean(dy) (uniform; eta_g = 1 is the exact uniform
+  mean); c ← c + (1/N)·Σ dc at round end in client order (N = clients in the run).
+  Consistency: c_i+ committed only on ACK (discarded on REJECT); the server advances its
+  record at acceptance; HELLO and UPDATE carry a hash of c_i. HELLO mismatch → the next TASK
+  carries the server's c_i (`resync_state`); UPDATE mismatch → rejected `control_mismatch`
+  + resync. c_i is persisted atomically in the container's writable layer
+  (`--state-dir /var/lib/fl6g`). If a round is skipped (min_clients), the accepted dc still
+  update c and the records (clients already committed them).
+- 3c FedNova (`fl/strategies/fednova.py`): vanilla SGD, a_i = tau_i = reported n_steps,
+  x ← x − tau_eff Σ p_i (x − y_i)/tau_i with p_i = n_i/Σn over received updates.
+- Engine: extra tensors in TASK/UPDATE frames (`<tag>/<param>`, checked like weights,
+  bytes counted separately per direction and per client); `Strategy.on_hello`,
+  `task_payload`, `upload_tags`; FedAvg `weighting = "samples" | "uniform"`;
+  `partial_work` available to all sync methods.
+- 3d `emu/batch.py`: (config, seed) cells with dotted overrides (also `@frozen:` references
+  into `configs/frozen.toml`), one run at a time in a seeded random order, resumable, ledger
+  CSV of every attempt (failed/interrupted kept), report.md + step plots per group.
+- 3e `fl/metrics.py` → `summary.json.metrics`: accuracy-time area / budget (step function,
+  last accuracy held to the budget), final accuracy, time to target (censored), accepted
+  updates per client, `traffic` (bytes down/up incl. extras, per client), achieved slowdown.
+- `emu/freeze.py`: selects mu from a tuning ledger and writes `configs/frozen.toml` with the table.
+- Labels: SMOKE / CHECK / TUNING / DEV in manifest and run id; `config_resolved.json` per run.
+- Tests: 79 → 85 (`tests/test_methods.py`, `tests/test_batch.py`, duty-cycle tests): FedProx
+  mu=0 ≡ FedAvg bit-for-bit over TCP; prox gradient by hand; local_train(mu) == autograd of
+  the paper's objective; partial-work budget; SCAFFOLD frozen ≡ uniform FedAvg bit-for-bit;
+  control update and server update by hand; correction term; hash mismatch → reject +
+  resync once; real-TCP SCAFFOLD runs: traffic extras = 1 model per task each way, record ==
+  client == persisted c_i and c = (1/N) Σ c_i; a late update is discarded on both sides; a
+  restarted client keeps its persisted c_i (no resync) and a corrupted one is resynced; a
+  lost ACK is resynced; FedNova equal K ≡ FedAvg and unequal tau by hand; fedavg_wait
+  waits for a slow client; missing / non-finite extras rejected; metrics by hand; batch
+  order/overrides/resume/ledger; mu selection with ties.
+
+PHASE3_RESULTS_TBD
