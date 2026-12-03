@@ -1,0 +1,79 @@
+# fl6g: agent instructions
+
+Final-year BTech capstone: **"Federated Learning and Edge Computing in 6G"**.
+This file is the single source of rules for AI agents working in this repo.
+`AGENTS.md` is a byte-for-byte **copy** of this file (no symlinks on NTFS). Edit
+`CLAUDE.md`, then copy it over `AGENTS.md`. Rules from the old "Capstone" folder or its
+AGENTS.md do not apply.
+
+## Host
+
+- Linux Mint 22.3 (Ubuntu 24.04 "noble" base), i5-8300H 4C/8T, 8 GB RAM. Often less than
+  2 GB is free, so be careful with memory: one PyTorch process at a time when benchmarking,
+  small models, no large datasets in RAM.
+- The repo lives on an **NTFS drive** (`/media/ved/Data/fl6g`, ntfs-3g/FUSE):
+  - `git config core.fileMode false` is set. Don't rely on chmod, +x or symlinks.
+  - Run scripts as `bash script.sh` / `python3 script.py`, never `./script`.
+- Docker: rootful Docker Engine from Docker's official apt repo, with data-root at the
+  default `/var/lib/docker` on the ext4 root filesystem. Never move it to NTFS.
+- Never change host network interfaces outside containers, and make no permanent host
+  config changes beyond installing Docker. The user runs sudo commands; agents print them
+  and wait, and never type passwords.
+
+## Project scope (fixed)
+
+- **Main paper:** Duan et al., "Combining Federated Learning and Edge Computing Toward
+  Ubiquitous Intelligence in 6G Network", IEEE Communications Surveys & Tutorials, 2023.
+- We address three of its challenges, using **only methods cited in that paper** (no new
+  methods). Each method is implemented from its **original paper**, not the survey's summary.
+
+| Challenge (survey section) | Required | Optional |
+|---|---|---|
+| System dynamicity / network instability (Sec. III-E) | SAFA [68], adaptive deadline ADD [118] | top-k sparsification / quantization (Sec. V-A) |
+| System heterogeneity (Sec. III-B) | FedAsync [62], FedBuff [64] | FedAT [67] |
+| Data heterogeneity (Sec. III-C) | FedProx [42], SCAFFOLD [44] | FedNova [47] |
+| Baseline | FedAvg | |
+
+## Testbed (emulates 4 Raspberry Pis)
+
+- 1 server + 4 client Docker containers on one laptop, talking over **real TCP** on a
+  user-defined bridge network.
+- System heterogeneity: per-container `--cpus`, `--cpuset-cpus` and `--memory`.
+- Network: `tc netem` (delay/jitter/loss) and `tc tbf` (bandwidth) *inside* containers
+  (`--cap-add NET_ADMIN`), so the host's interfaces are never touched.
+- Dynamics: a scheduler changes link conditions over time and uses
+  `docker pause/unpause/kill` for dropouts.
+
+## FL engine
+
+- Our own lightweight engine: Python `asyncio` + PyTorch CPU, length-prefixed TCP messages.
+  **Not Flower.**
+- One event-driven server. A strategy object decides *when* to aggregate and *how* to
+  weight updates, so synchronous (FedAvg/FedProx/SCAFFOLD/FedNova/ADD), asynchronous
+  (FedAsync), and semi-asynchronous (SAFA/FedBuff/FedAT) methods share one engine.
+- Dataset/model to start: Fashion-MNIST + small CNN. Dirichlet label partitioning with
+  alpha ∈ {100, 0.5, 0.1}.
+
+## Experimental rules (carry forward)
+
+1. The server **rejects stale, duplicate and late updates** according to the strategy's
+   rules, and logs every rejection with a reason.
+2. Outage/link schedules are **fixed in wall-clock time** and **identical across compared
+   arms**.
+3. **Verify, don't trust config:** read back actual cgroup limits (`cpu.max`,
+   `memory.max`, `cpuset.cpus.effective`) and measure netem/tbf with `ping`/`iperf3`
+   before each experiment batch.
+4. **FedProx with mu=0 must equal FedAvg exactly** (same seed → identical weights). Keep
+   this as a test.
+5. Plot accuracy against **wall-clock time**, not just rounds.
+6. **Paired seeds** across compared arms (same partition, init and schedule).
+7. Every run saves its full resolved config + `git rev-parse HEAD` (+ dirty flag) into its
+   results directory.
+
+## Repo conventions
+
+- `data/`, `results/`, `*.pt` and virtualenvs are git-ignored. Commit summaries such as
+  `docs/PHASE0_REPORT.md`, not raw run output.
+- `research/` holds the literature matrix, paper PDFs and host inventories (read-only reference).
+- `archive/old-capstone.zip` is a frozen backup of the previous workspace. Don't edit it.
+- Commit after each completed step.

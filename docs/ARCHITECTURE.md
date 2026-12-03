@@ -1,0 +1,125 @@
+# Architecture (draft)
+
+Status: draft for Phase 1. Interfaces may change, but the rules in `CLAUDE.md` don't.
+
+## 1. Overview
+
+```
+ host (laptop, rootful Docker, cgroup v2)
+ ┌───────────────────────────────────────────────────────────────────────┐
+ │  orchestrator (host python)                                           │
+ │   ├─ launches containers with per-client --cpus/--cpuset/--memory     │
+ │   ├─ link scheduler: docker exec <c> tc qdisc replace ... (timeline)  │
+ │   ├─ dropout scheduler: docker pause/unpause/kill (timeline)          │
+ │   └─ verifier: reads cgroup files, ping/iperf3 probes → run manifest  │
+ │                                                                       │
+ │   docker bridge network "fl-net" (user-defined)                       │
+ │   ┌──────────┐   TCP    ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌────┐ │
+ │   │ server   │◀────────▶│ client-0 │ │ client-1 │ │ client-2 │ │ c-3│ │
+ │   │ strategy │          │ netem/tbf│ │ netem/tbf│ │ netem/tbf│ │ ...│ │
+ │   └──────────┘          └──────────┘ └──────────┘ └──────────┘ └────┘ │
+ └───────────────────────────────────────────────────────────────────────┘
+```
+
+All shaping happens on each container's own `eth0` (egress). Ingress shaping, if needed,
+uses an `ifb` device *inside* the container's network namespace. Host interfaces are
+never modified.
+
+## 2. FL engine
+
+### 2.1 Wire protocol
+- TCP, one persistent connection per client. Frame = 4-byte big-endian length + payload.
+- Payload = small msgpack/JSON header + raw tensor bytes. Tensors are a flat float32
+  `state_dict` serialized in a fixed key order, so there's no pickle over the network.
+- Message types: `HELLO(client_id, capabilities)`, `TASK(task_id, model_version, weights,
+  hyperparams, deadline)`, `UPDATE(task_id, base_version, delta|weights, n_samples,
+  n_steps, extras)`, `ACK/REJECT(reason)`, `HEARTBEAT`, `BYE`.
+- `extras` carries method-specific state: SCAFFOLD control-variate deltas, FedNova `tau`
+  and normalisation factor, compressed-update indices for top-k.
+
+### 2.2 Server
+One asyncio event loop. Server state is `(global_weights, version, strategy_state)`.
+
+```
+on_client_connected  -> strategy.on_join(client)
+on_update(u)         -> validate(u)  # reject: unknown task, duplicate task_id,
+                                     #   base_version too stale for strategy,
+                                     #   arrived after task deadline
+                     -> strategy.on_update(u) -> maybe aggregate()
+on_timer(t)          -> strategy.on_timer(t)  -> maybe aggregate() / dispatch()
+aggregate()          -> new weights, version += 1, log eval point (wall-clock)
+dispatch()           -> strategy.select(clients) -> send TASKs
+```
+
+Every accepted or rejected update is logged with wall-clock time, client, versions and reason.
+
+### 2.3 Strategy interface
+
+```python
+class Strategy(Protocol):
+    def on_start(self, ctx) -> list[Action]: ...
+    def on_join(self, ctx, client) -> list[Action]: ...
+    def on_update(self, ctx, update) -> list[Action]: ...   # Accept/Reject/Aggregate/Dispatch
+    def on_timer(self, ctx, now) -> list[Action]: ...
+    def aggregate(self, ctx, updates) -> Weights: ...
+    def client_config(self, ctx, client) -> dict: ...         # e.g. FedProx mu, local steps
+```
+
+| Method | When to aggregate | Weighting / client side |
+|---|---|---|
+| FedAvg | all selected clients returned (sync round) | n_k weighted |
+| FedProx | as FedAvg | client adds (mu/2)‖w − w_t‖²; mu=0 ≡ FedAvg (test) |
+| SCAFFOLD | as FedAvg | client/server control variates in `extras` |
+| FedNova | as FedAvg | normalised by local steps tau_k |
+| ADD | sync round, deadline adapted per round | updates after deadline rejected |
+| SAFA | semi-async: round ends when a quorum fraction arrives | lag-tolerant caching, staleness bound; stale clients forced to resync |
+| FedAsync | on every update | alpha·s(staleness) mixing |
+| FedBuff | every K buffered updates | staleness-weighted buffer average |
+| FedAT | tiered: sync within tier, async across tiers | tier weighting |
+
+Each implementation follows its original paper. Where the paper underspecifies something,
+we document the choice in `docs/methods/<method>.md`.
+
+### 2.4 Client
+- Long-lived process: connect → wait for `TASK` → local train (PyTorch CPU,
+  `torch.set_num_threads` matched to the CPU quota) → send `UPDATE`.
+- Holds only its Dirichlet shard (indices precomputed by the orchestrator from the seed).
+- On reconnect after pause/kill, it re-sends `HELLO` and the server decides whether to resync it.
+
+## 3. Emulation layer
+
+| Concern | Mechanism | Verification (saved in run manifest) |
+|---|---|---|
+| CPU share | `--cpus`, `--cpuset-cpus` | `cat /sys/fs/cgroup/cpu.max`, `cpuset.cpus.effective` |
+| Memory | `--memory` (+ `--memory-swap` = same) | `memory.max`, `memory.peak` |
+| Delay/jitter/loss | `tc qdisc replace dev eth0 root netem ...` | `ping` RTT/loss to server |
+| Bandwidth | tbf (child of netem, or root) | `iperf3` throughput to server |
+| Dropout | `docker pause`/`unpause`/`kill` + restart | server join/leave log |
+
+**Timeline file** (YAML): a list of `(t_seconds, target, action, params)` entries, fixed in
+wall-clock time from run start. The same file is used for every arm in a comparison.
+
+## 4. Experiment protocol
+- Run = (strategy, config, seed, partition alpha, timeline). Paired seeds across arms.
+- Output `results/<run_id>/`: `config.yaml` (fully resolved), `git.txt` (commit + dirty),
+  `manifest.json` (verified limits, probes), `events.jsonl`, `eval.csv` (wall_clock_s,
+  version, accuracy, loss).
+- Plots: accuracy vs wall-clock (primary), accuracy vs rounds/versions (secondary),
+  bytes sent, rejected-update counts.
+
+## 5. Repo layout (planned)
+
+```
+fl6g/
+  CLAUDE.md  AGENTS.md  README.md  .gitignore
+  docs/            ARCHITECTURE.md  PHASE0_REPORT.md  methods/
+  research/        LITERATURE_MATRIX.csv  host-inventory/  papers/
+  archive/         old-capstone.zip
+  docker/          Dockerfile (python + torch-cpu + iproute2 + iperf3)
+  fl/              engine: protocol.py server.py client.py strategies/ data.py models.py
+  emu/             orchestrator.py timeline.py verify.py
+  configs/         experiment YAMLs + timelines
+  scripts/         phase0 checks, benchmarks
+  tests/           protocol, strategies (FedProx mu=0 == FedAvg), timeline determinism
+  results/ data/   git-ignored
+```
