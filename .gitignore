@@ -1,6 +1,18 @@
 # Data and outputs
 data/
-results/
+# results/: keep small summaries only (reports, JSON summaries, eval curves, plots < 1 MB);
+# raw events, logs, run controls and per-host phase0 logs stay local.
+results/**
+!results/**/
+!results/*.json
+!results/**/summary.json
+!results/**/manifest.json
+!results/**/eval.csv
+!results/**/partition.json
+!results/**/config.toml
+!results/**/server_config.json
+!results/**/host_profile.json
+!results/**/plot.png
 *.pt
 *.pth
 *.ckpt
