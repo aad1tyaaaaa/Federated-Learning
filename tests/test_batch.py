@@ -124,6 +124,23 @@ class TestInterference(unittest.TestCase):
             self.assertEqual(rows[1]["error"], "invalidated: compute 2x")
 
 
+class TestSlowRoundQC(unittest.TestCase):
+    def test_flags_runs_with_many_slow_rounds(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(B, "REPO", d):
+            def run(name, rounds):
+                os.makedirs(os.path.join(d, "results", name))
+                with open(os.path.join(d, "results", name, "events.jsonl"), "w") as f:
+                    for r in rounds:
+                        f.write(json.dumps({"ev": "commit", "round_s": r}) + "\n")
+            run("clean", [15.0] + [13.2] * 40 + [14.5])
+            run("bad", [15.0] + [13.2] * 26 + [14.8] * 16)
+            self.assertEqual(B.qc("clean")["qc"], "ok")
+            q = B.qc("bad")
+            self.assertEqual(q["slow_rounds"], "16/42")
+            self.assertTrue(q["qc"].startswith("host-disturbed"))
+            self.assertEqual(B.qc("missing"), {})
+
+
 class TestHostLoad(unittest.TestCase):
     def test_sampler_sees_a_busy_host_process(self):
         import subprocess

@@ -31,6 +31,12 @@ up to `max_attempts` (default 3) attempts per cell. `--invalidate CELL[:SEED]=RE
 the latest done attempt of a cell invalid by hand (e.g. runs from before the sampler
 existed, judged by their inflated compute times). Invalid rows stay in the ledger.
 
+Slow-round QC (automatic, every done row, column `qc`): reference = the run's own 25th
+percentile round time (its clean part; a target host has no known clean time), and the
+cell is flagged `host-disturbed` when more than `qc_slow_pct` (default 10 %) of the rounds
+after the first take longer than 1.07x the reference. Flagged rows stay `done`: the flag
+tells the reader to rerun or discount them (DEV runs are not rerun; planner, Phase 3).
+
 Ledger (results/batches/<name>/ledger.csv), one row per attempt: cell, seed, attempt,
 status, run_id, eval_set, final_val_acc / final_test_acc, acc_time_area, time_to_target_s,
 wall_s, stop_reason, versions, bytes_down/up (incl. method extras), started, finished, error.
@@ -54,7 +60,26 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FIELDS = ["cell", "group", "seed", "attempt", "status", "run_id", "label", "strategy", "eval_set",
           "final_val_acc", "final_test_acc", "acc_time_area", "time_budget_s", "time_to_target_s",
           "wall_s", "stop_reason", "versions", "accepted", "bytes_down_mb", "bytes_up_mb",
-          "extra_down_mb", "extra_up_mb", "host_cpu_other", "started", "finished", "error"]
+          "extra_down_mb", "extra_up_mb", "host_cpu_other", "slow_rounds", "qc", "started", "finished", "error"]
+SLOW_FACTOR = 1.07
+
+
+def qc(run_id: str, slow_pct: float = 10.0) -> dict:
+    """Slow-round check from events.jsonl commits (see module doc)."""
+    p = os.path.join(REPO, "results", run_id, "events.jsonl")
+    try:
+        with open(p) as f:
+            rs = [json.loads(l).get("round_s") for l in f if '"ev": "commit"' in l]
+    except OSError:
+        return {}
+    rs = [r for r in rs[1:] if r]  # the first round includes start-up
+    if len(rs) < 5:
+        return {}
+    ref = sorted(rs)[len(rs) // 4]
+    slow = sum(r > SLOW_FACTOR * ref for r in rs)
+    pct = 100.0 * slow / len(rs)
+    return {"slow_rounds": f"{slow}/{len(rs)}",
+            "qc": (f"host-disturbed: {slow}/{len(rs)} rounds > {SLOW_FACTOR}x {ref:.1f} s" if pct > slow_pct else "ok")}
 
 
 def set_path(cfg: dict, dotted: str, value) -> None:
@@ -199,14 +224,14 @@ def report(batch: dict, out_dir: str, rows: list[dict]) -> str:
         es = rs[0]["eval_set"]
         L += [f"## {g or 'all'}", "",
               f"| cell | seed | area | final {es} acc | time to target (s) | versions | accepted | "
-              "MB down (extras) | MB up (extras) | wall s | run |",
-              "|---|---|---|---|---|---|---|---|---|---|---|"]
+              "MB down (extras) | MB up (extras) | wall s | QC | run |",
+              "|---|---|---|---|---|---|---|---|---|---|---|---|"]
         for r in rs:
             acc = r["final_val_acc"] or r["final_test_acc"]
             area = f"{float(r['acc_time_area']):.4f}" if r["acc_time_area"] else ""
             L.append(f"| {r['cell']} | {r['seed']} | {area} | {float(acc):.4f} | {r['time_to_target_s']} | "
                      f"{r['versions']} | {r['accepted']} | {r['bytes_down_mb']} ({r['extra_down_mb']}) | "
-                     f"{r['bytes_up_mb']} ({r['extra_up_mb']}) | {r['wall_s']} | `{r['run_id']}` |")
+                     f"{r['bytes_up_mb']} ({r['extra_up_mb']}) | {r['wall_s']} | {r.get('qc', '')} | `{r['run_id']}` |")
         L.append("")
         png = f"plot_{g or 'all'}.png".replace(" ", "_")
         plots.append((png, rs, g, es))
@@ -251,6 +276,9 @@ def main():
     for r in rows:
         if r["status"] == "running":
             r["status"], r["error"] = "interrupted", r.get("error") or "batch stopped during this run"
+    for r in rows:
+        if r["status"] == "done" and r.get("run_id"):
+            r.update(qc(r["run_id"], float(batch.get("qc_slow_pct", 10.0))))
     for spec in a.invalidate:
         key, _, reason = spec.partition("=")
         cell, _, seed = key.partition(":")
@@ -299,6 +327,8 @@ def main():
                     row.update(summarize(run_id))
                 except (OSError, ValueError, KeyError) as e:
                     row.update(status="failed", error=f"summary unreadable: {e}")
+            if row["status"] == "done":
+                row.update(qc(run_id, float(batch.get("qc_slow_pct", 10.0))))
             if row["status"] == "done" and row.get("host_cpu_other") not in ("", None) \
                     and float(row["host_cpu_other"]) > max_cpu:
                 row.update(status="invalid", error=f"host interference {row['host_cpu_other']} cores > {max_cpu}")
