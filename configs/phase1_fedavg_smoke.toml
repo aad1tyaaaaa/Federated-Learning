@@ -3,12 +3,14 @@
 #   python3 -m emu.orchestrator configs/phase1_fedavg_smoke.toml [--accept-warnings]
 
 name = "fedavg_smoke"
+smoke = true           # Phase 1 had no calibration: quotas = speed, run labelled SMOKE
 seed = 0
 model = "mcmahan_cnn"
 image = "fl6g-torch:p1"
 
 [data]
 alpha = 0.5            # Dirichlet label skew (100 ~ IID, 0.5, 0.1)
+val_size = 0           # Phase 1 layout: whole train set partitioned, no validation split
 
 [server]
 memory = "1g"
@@ -16,12 +18,14 @@ threads = 2            # torch threads for evaluation
 eval_samples = 10000   # full Fashion-MNIST test set
 max_wall_s = 1800
 port = 7000
+eval_set = "test"      # Phase 1 evaluated on the test set
 
 [strategy]
 name = "fedavg"
 rounds = 8
 fraction = 1.0
-# round_deadline_s = 120   # optional; FedAvg in the paper has no deadline
+min_clients = 2
+# round_timeout_s = 120   # optional safety timeout (Phase 2); FedAvg in the paper has none
 
 [strategy.client]
 lr = 0.05

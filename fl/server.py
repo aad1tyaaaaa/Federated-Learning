@@ -3,9 +3,28 @@
   python -m fl.server --config /out/server_config.json
 
 Outputs in cfg["out_dir"]:
-  events.jsonl   every join/leave/dispatch/accept/reject/expire/commit/stop event
+  events.jsonl   every join/leave/dispatch/accept/reject/expire/commit/eval/stop event
   eval.csv       version, round, t_commit_s, accuracy, loss (t = wall clock since start)
-  summary.json   stop reason, counters, traffic, final/best accuracy
+  summary.json   stop reason, counters, traffic, per-task timing breakdown, final/best accuracy
+
+Clocks. `t` fields are the server's monotonic clock in seconds since the training start.
+Per-task timing (dispatch -> client receive -> train -> upload -> server receive) uses
+Unix wall-clock time (`time.time()`, CLOCK_REALTIME) on both ends. All containers share
+the host kernel and CLOCK_REALTIME is not namespaced, so server and client timestamps come
+from the same clock and can be subtracted directly. On real separate devices they could not.
+
+Server config keys (besides seed/model/strategy/out_dir):
+  min_clients            connected clients needed before training starts
+  start_file             training starts only once this file exists (orchestrator gate)
+  max_wall_s             stop with reason time_budget after this long
+  eval_every_versions    evaluate every N-th version (default 1)
+  eval_min_interval_s    and at most once per this many seconds of wall clock (default 0)
+                         Versions skipped by either rule are logged (eval_skipped), and
+                         the final model is always evaluated.
+  eval_set               "val" (held-out part of the train set, for tuning) or "test"
+  hb_interval_s          send a HEARTBEAT when nothing was sent for this long (default 2)
+  hb_timeout_s           drop a connection when nothing arrived for this long (default 20,
+                         0 disables). A paused or blackholed client is detected this way.
 """
 from __future__ import annotations
 
@@ -17,6 +36,7 @@ import csv
 import hashlib
 import json
 import os
+import statistics
 import time
 from typing import Awaitable, Callable, Optional
 
@@ -29,10 +49,17 @@ from .strategies.base import Strategy, Task, Update
 
 SendFn = Callable[[dict, Optional[dict]], Awaitable[int]]
 
+TIMING_KEYS = ("download_s", "queue_s", "compute_s", "upload_s", "turnaround_s")
 
-def derive_seed(run_seed: int, cid: int, round_: int) -> int:
-    """Per-(client, round) training seed: identical across arms that share a run seed."""
-    h = hashlib.sha256(f"{run_seed}:{cid}:{round_}".encode()).digest()
+
+def derive_seed(run_seed: int, cid: int, k: int) -> int:
+    """Training seed for a client's k-th task (k = tasks sent to that client before it).
+
+    Keyed on the client's own task count, not the round: asynchronous methods have no
+    global rounds, and a client that misses rounds still gets a fresh seed per task. For
+    synchronous FedAvg with fraction 1 and no dropouts, k equals the round number.
+    """
+    h = hashlib.sha256(f"{run_seed}:{cid}:{k}".encode()).digest()
     return int.from_bytes(h[:4], "big")
 
 
@@ -53,6 +80,7 @@ class Server:
         self.version = 0
         self.clients: dict[int, Conn] = {}
         self.tasks: dict[int, Task] = {}
+        self.n_dispatched: collections.Counter = collections.Counter()
         self._next_task = 0
         self.started = False
         self.stop_reason: Optional[str] = None
@@ -63,7 +91,14 @@ class Server:
         self.bytes_sent = 0
         self.bytes_recv = 0
         self.evaluator = evaluator
+        self.eval_every = max(int(cfg.get("eval_every_versions", 1)), 1)
+        self.eval_min_interval = float(cfg.get("eval_min_interval_s", 0.0))
+        self._last_eval_t: Optional[float] = None
+        self._evaluated: set[int] = set()
+        self._last_commit = (0, None, 0.0)  # version, round, t
         self.eval_rows: list[dict] = []
+        self.timing_rows: list[dict] = []
+        self.commit_rows: list[dict] = []
         self._eval_pool = concurrent.futures.ThreadPoolExecutor(max_workers=1)
         self._eval_futs: list[asyncio.Future] = []
         self.out_dir = out_dir
@@ -94,20 +129,32 @@ class Server:
 
     def dispatch(self, cid: int, cfg: dict, round_: int, deadline_s: Optional[float] = None) -> Task:
         now = self.now()
+        k = self.n_dispatched[cid]
+        self.n_dispatched[cid] += 1
         task = Task(self._next_task, cid, round_, self.version, now,
-                    None if deadline_s is None else now + float(deadline_s), "outstanding", cfg)
+                    None if deadline_s is None else now + float(deadline_s), "outstanding", cfg,
+                    k=k, sent_at_unix=time.time())
         self._next_task += 1
         self.tasks[task.task_id] = task
         header = {"type": P.TASK, "task_id": task.task_id, "version": self.version, "round": round_,
-                  "config": cfg, "seed": derive_seed(self.cfg["seed"], cid, round_),
-                  "deadline_s": deadline_s}
-        self.log("dispatch", cid=cid, task=task.task_id, round=round_, version=self.version,
+                  "k": k, "config": cfg, "seed": derive_seed(self.cfg["seed"], cid, k),
+                  "deadline_s": deadline_s, "t_dispatch_unix": task.sent_at_unix}
+        self.log("dispatch", cid=cid, task=task.task_id, round=round_, k=k, version=self.version,
                  deadline_s=deadline_s)
         self.counters["dispatched"] += 1
         asyncio.ensure_future(self._send_task(task, header, self.weights))
         if deadline_s is not None:
-            self.call_later(float(deadline_s), lambda: self._expire(task.task_id))
+            self.call_later(float(deadline_s), lambda: self.expire(task.task_id))
         return task
+
+    def expire(self, task_id: int) -> None:
+        task = self.tasks.get(task_id)
+        if task is None or task.state != "outstanding":
+            return
+        task.state = "expired"
+        self.counters["expired"] += 1
+        self.log("task_expired", cid=task.cid, task=task_id, round=task.round)
+        self.strategy.on_task_expired(self, task)
 
     def commit(self, weights, info: dict) -> int:
         self.weights = weights
@@ -115,7 +162,15 @@ class Server:
         t = self.now()
         self.counters["commits"] += 1
         self.log("commit", version=self.version, **info)
-        self._schedule_eval(self.version, info.get("round"), t, weights)
+        self.commit_rows.append({"version": self.version, "t": t, **info})
+        self._last_commit = (self.version, info.get("round"), t)
+        due = self.version % self.eval_every == 0 and (
+            self._last_eval_t is None or t - self._last_eval_t >= self.eval_min_interval)
+        if due:
+            self._schedule_eval(self.version, info.get("round"), t, weights)
+        else:
+            self.counters["eval_skipped"] += 1
+            self.log("eval_skipped", version=self.version)
         return self.version
 
     def stop(self, reason: str) -> None:
@@ -123,6 +178,9 @@ class Server:
             return
         self.stop_reason = reason
         self.log("stop", reason=reason, version=self.version)
+        v, r, t = self._last_commit
+        if self.started and v == self.version and v not in self._evaluated:
+            self._schedule_eval(v, r, t, self.weights)  # the final model is always evaluated
         for cid in self.connected():
             asyncio.ensure_future(self._send(cid, {"type": P.BYE, "reason": reason}))
         self.stopped.set()
@@ -137,8 +195,11 @@ class Server:
             except Exception:
                 pass
         self.clients[cid] = Conn(cid, int(header["n_samples"]), send, close, token)
-        self.log("join", cid=cid, n_samples=int(header["n_samples"]), rejoin=old is not None)
+        self.log("join", cid=cid, n_samples=int(header["n_samples"]), rejoin=old is not None,
+                 pending_update=header.get("pending_task"))
         self.counters["joins"] += 1
+        if old is not None:
+            self.counters["rejoins"] += 1
         if self.started and self.stop_reason is None:
             self.strategy.on_client_joined(self, cid)
         self.check_start()
@@ -155,7 +216,7 @@ class Server:
         for task in list(self.tasks.values()):
             if task.cid == cid and task.state == "outstanding":
                 task.state = "cancelled"
-                self.log("task_cancelled", cid=cid, task=task.task_id, round=task.round)
+                self.log("task_cancelled", cid=cid, task=task.task_id, round=task.round, reason=reason)
                 self.counters["cancelled"] += 1
                 self.strategy.on_task_cancelled(self, task)
         self.strategy.on_client_left(self, cid)
@@ -165,13 +226,24 @@ class Server:
         if conn is None or conn.token is not token:
             return  # message from a replaced connection
         self.bytes_recv += nbytes
-        if header.get("type") == P.UPDATE:
+        kind = header.get("type")
+        if kind == P.UPDATE:
             self.on_update(cid, header, tensors, nbytes)
-        else:
-            self.log("unexpected_message", cid=cid, type=header.get("type"))
+        elif kind != P.HEARTBEAT:
+            self.log("unexpected_message", cid=cid, type=kind)
+
+    def check_tensors(self, tensors: dict) -> Optional[str]:
+        """Update tensors must match the global model exactly: names, shapes, dtypes, finite."""
+        if set(tensors) != set(self.weights) or any(tensors[k].shape != self.weights[k].shape for k in tensors):
+            return "bad_shape"
+        if any(tensors[k].dtype != self.weights[k].dtype for k in tensors):
+            return "bad_dtype"
+        if not all(np.isfinite(v).all() for v in tensors.values()):
+            return "non_finite"
+        return None
 
     def on_update(self, cid: int, header: dict, tensors: dict, nbytes: int) -> None:
-        now = self.now()
+        now, now_unix = self.now(), time.time()
         task = self.tasks.get(header.get("task_id"))
         reason = None
         if self.stop_reason is not None:
@@ -180,43 +252,66 @@ class Server:
             reason = "unknown_task"
         elif task.cid != cid:
             reason = "wrong_client"
-        elif task.state == "done":
+        elif task.state in ("done", "rejected"):
             reason = "duplicate"
-        elif task.state in ("expired", "cancelled", "rejected"):
+        elif task.state == "expired":
             reason = "late"
+        elif task.state == "cancelled":
+            reason = "stale" if self.version > task.base_version else "late"
         elif task.deadline_at is not None and now > task.deadline_at:
-            self._expire(task.task_id)
+            self.expire(task.task_id)
             reason = "late"
         elif header.get("base_version") != task.base_version:
             reason = "version_mismatch"
+        else:
+            reason = self.check_tensors(tensors)
         upd = None
         if reason is None:
-            if set(tensors) != set(self.weights) or any(tensors[k].shape != self.weights[k].shape for k in tensors):
-                reason = "bad_shape"
-            else:
-                upd = Update(cid, task, header, tensors, now, nbytes)
-                reason = self.strategy.validate(self, upd)
-                if reason is not None:
-                    task.state = "rejected"
+            upd = Update(cid, task, header, tensors, now, nbytes)
+            reason = self.strategy.validate(self, upd)
+        own_outstanding = (task is not None and task.cid == cid and task.state == "outstanding"
+                           and reason not in (None, "stopped"))
+        timing = self._timing(task, header, now_unix) if task is not None and task.cid == cid else {}
         fields = {"cid": cid, "task": header.get("task_id"), "round": getattr(task, "round", None),
                   "base_version": header.get("base_version"), "version": self.version,
                   "staleness": None if task is None else self.version - task.base_version,
                   "n_steps": header.get("n_steps"), "t_train_s": header.get("t_train_s"),
-                  "train_loss": header.get("train_loss"), "bytes": nbytes,
-                  "turnaround_s": None if task is None else round(now - task.sent_at, 4)}
+                  "train_loss": header.get("train_loss"), "bytes": nbytes, **timing}
         if reason is not None:
+            if own_outstanding:
+                # R1: the update was thrown away, so the task is over. Tell the strategy,
+                # or a synchronous round would wait for it forever.
+                task.state = "rejected"
             self.counters[f"rejected_{reason}"] += 1
             self.log("update_rejected", reason=reason, **fields)
             asyncio.ensure_future(self._send(cid, {"type": P.REJECT, "task_id": header.get("task_id"),
                                                    "reason": reason}))
-            if task is not None and task.state == "rejected" and upd is not None:
+            if own_outstanding:
                 self.strategy.on_task_cancelled(self, task)
             return
         task.state = "done"
         self.counters["accepted"] += 1
+        if timing:
+            self.timing_rows.append({"cid": cid, "task": task.task_id, "round": task.round,
+                                     "t_dispatch": task.sent_at, "t_recv": now, **timing})
         self.log("update_accepted", **fields)
         asyncio.ensure_future(self._send(cid, {"type": P.ACK, "task_id": task.task_id}))
         self.strategy.on_update(self, upd)
+
+    @staticmethod
+    def _timing(task: Task, header: dict, recv_unix: float) -> dict:
+        """Per-task breakdown from the client's timestamps (same host clock, see module doc)."""
+        tm = header.get("timing") or {}
+        try:
+            out = {"download_s": tm["recv_done_unix"] - task.sent_at_unix,
+                   "queue_s": tm["train_start_unix"] - tm["recv_done_unix"],
+                   "compute_s": tm["train_end_unix"] - tm["train_start_unix"],
+                   "upload_s": recv_unix - tm["upload_start_unix"],
+                   "turnaround_s": recv_unix - task.sent_at_unix,
+                   "resent": bool(tm.get("resent"))}
+        except (KeyError, TypeError):
+            return {"turnaround_s": round(recv_unix - task.sent_at_unix, 4)}
+        return {k: (round(v, 4) if isinstance(v, float) else v) for k, v in out.items()}
 
     # ---- start / stop ---------------------------------------------------------------------------
     def start_gate_open(self) -> bool:
@@ -232,24 +327,64 @@ class Server:
         self.t_start = time.monotonic()
         self.t_start_unix = time.time()
         self.log("start", clients=self.connected(), strategy=self.strategy.describe(),
-                 model_bytes=self.model_bytes, t_start_unix=self.t_start_unix)
+                 model_bytes=self.model_bytes, t_start_unix=self.t_start_unix,
+                 eval_set=self.cfg.get("eval_set"), eval_every_versions=self.eval_every,
+                 eval_min_interval_s=self.eval_min_interval)
         self._schedule_eval(0, None, 0.0, self.weights)
         if self.cfg.get("max_wall_s"):
             self.call_later(float(self.cfg["max_wall_s"]), lambda: self.stop("time_budget"))
         self.strategy.on_start(self)
 
+    def timing_summary(self) -> dict:
+        """Per-client medians/totals of the task phases, idle waiting, and aggregation time."""
+        out: dict = {"clock": "unix time on the shared host clock (see fl/server.py)", "clients": {}}
+        by_cid = collections.defaultdict(list)
+        for r in self.timing_rows:
+            by_cid[r["cid"]].append(r)
+        # idle wait: from an accepted update until the next task dispatched to the same client
+        dispatch_t = collections.defaultdict(list)
+        for t in self.tasks.values():
+            dispatch_t[t.cid].append(t.sent_at)
+        for cid, rows in sorted(by_cid.items()):
+            d = {}
+            for k in TIMING_KEYS:
+                vals = [r[k] for r in rows if r.get(k) is not None]
+                if vals:
+                    d[k] = {"median": round(statistics.median(vals), 3), "total": round(sum(vals), 2)}
+            idle = []
+            for r in rows:
+                nxt = [t for t in dispatch_t[cid] if t > r["t_recv"]]
+                if nxt:
+                    idle.append(min(nxt) - r["t_recv"])
+            if idle:
+                d["idle_wait_s"] = {"median": round(statistics.median(idle), 3), "total": round(sum(idle), 2)}
+            d["n_tasks"] = len(rows)
+            out["clients"][str(cid)] = d
+        agg = [r["agg_s"] for r in self.commit_rows if r.get("agg_s") is not None]
+        if agg:
+            out["aggregation_s"] = {"median": round(statistics.median(agg), 4), "total": round(sum(agg), 3)}
+        rnd = [r["round_s"] for r in self.commit_rows if r.get("round_s") is not None]
+        if rnd:
+            out["round_s"] = {"median": round(statistics.median(rnd), 3), "min": round(min(rnd), 3),
+                              "max": round(max(rnd), 3)}
+        return out
+
     async def finalize(self) -> dict:
         if self._eval_futs:
             await asyncio.gather(*self._eval_futs)
         self._eval_pool.shutdown(wait=True)
-        accs = [r["accuracy"] for r in self.eval_rows if r.get("accuracy") is not None]
+        rows = sorted(self.eval_rows, key=lambda r: r["version"])
+        accs = [r["accuracy"] for r in rows if r.get("accuracy") is not None]
         summary = {"run_id": self.cfg.get("run_id"), "strategy": self.strategy.describe(),
                    "stop_reason": self.stop_reason, "versions": self.version,
                    "t_end_s": round(self.now(), 3), "t_start_unix": self.t_start_unix,
+                   "eval_set": self.cfg.get("eval_set"),
                    "counters": dict(self.counters), "bytes_sent": self.bytes_sent,
                    "bytes_recv": self.bytes_recv, "model_bytes": self.model_bytes,
                    "final_accuracy": accs[-1] if accs else None,
+                   "final_version_evaluated": rows[-1]["version"] if rows else None,
                    "best_accuracy": max(accs) if accs else None,
+                   "timing": self.timing_summary(),
                    "server_cgroup": _cgroup_usage()}
         if self.out_dir:
             with open(os.path.join(self.out_dir, "summary.json"), "w") as f:
@@ -259,15 +394,6 @@ class Server:
         return summary
 
     # ---- internals -------------------------------------------------------------------------------
-    def _expire(self, task_id: int) -> None:
-        task = self.tasks.get(task_id)
-        if task is None or task.state != "outstanding":
-            return
-        task.state = "expired"
-        self.counters["expired"] += 1
-        self.log("task_expired", cid=task.cid, task=task_id, round=task.round)
-        self.strategy.on_task_expired(self, task)
-
     async def _send(self, cid: int, header: dict, tensors=None) -> bool:
         conn = self.clients.get(cid)
         if conn is None or not conn.connected:
@@ -292,6 +418,8 @@ class Server:
             self.strategy.on_task_cancelled(self, task)
 
     def _schedule_eval(self, version: int, round_, t: float, weights) -> None:
+        self._evaluated.add(version)
+        self._last_eval_t = t
         if self.evaluator is None:
             self.eval_rows.append({"version": version, "round": round_, "t_commit_s": round(t, 4)})
             return
@@ -324,11 +452,12 @@ def _cgroup_usage() -> dict:
 
 
 def make_evaluator(cfg: dict):
-    from .data import load_split
+    from .data import load_eval_set
     from .train import evaluate
     ev = cfg.get("eval", {})
-    x, y = load_split(ev.get("raw_dir", "/data/fashion-mnist"), "test")
-    n = int(ev.get("samples", len(x)))
+    x, y = load_eval_set(cfg.get("eval_set", "test"), ev.get("raw_dir", "/data/fashion-mnist"),
+                         ev.get("val_path"))
+    n = int(ev.get("samples") or len(x))
     x, y = x[:n], y[:n]
     model = build_model(cfg["model"], 0)
 
@@ -339,24 +468,54 @@ def make_evaluator(cfg: dict):
 
 
 async def serve_tcp(server: Server, host: str, port: int, grace_s: float = 1.0) -> dict:
+    hb_interval = float(server.cfg.get("hb_interval_s", 2.0))
+    hb_timeout = float(server.cfg.get("hb_timeout_s", 20.0))
+
     async def handle(reader: asyncio.StreamReader, writer: asyncio.StreamWriter):
         token, cid = object(), None
+        last = {"rx": time.monotonic(), "tx": time.monotonic()}
+        watchdog = None
+
+        def progress():
+            last["rx"] = time.monotonic()
+
+        async def send(h, t=None):
+            n = await P.send(writer, h, t)
+            last["tx"] = time.monotonic()
+            return n
+
+        def abort():
+            writer.transport.abort()  # close() would wait for a send buffer that never drains
+
+        async def watch():
+            while True:
+                await asyncio.sleep(min(hb_interval, hb_timeout) / 2)
+                now = time.monotonic()
+                if hb_timeout and now - last["rx"] > hb_timeout:
+                    server.on_disconnect(cid, token, reason="hb_timeout")
+                    abort()
+                    return
+                conn = server.clients.get(cid)
+                if (now - last["tx"] >= hb_interval and conn is not None and conn.token is token
+                        and not conn.lock.locked()):
+                    asyncio.ensure_future(server._send(cid, {"type": P.HEARTBEAT}))
+
         try:
-            header, _, _ = await P.recv(reader)
+            header, _, _ = await P.recv(reader, progress)
             if header.get("type") != P.HELLO:
                 return
             cid = int(header["cid"])
-
-            async def send(h, t=None):
-                return await P.send(writer, h, t)
-            server.on_hello(cid, header, send, writer.close, token)
+            server.on_hello(cid, header, send, abort, token)
+            watchdog = asyncio.ensure_future(watch())
             while True:
-                header, tensors, n = await P.recv(reader)
+                header, tensors, n = await P.recv(reader, progress)
                 server.on_message(cid, header, tensors, n, token)
         except (asyncio.IncompleteReadError, ConnectionError, OSError, P.ProtocolError) as e:
             if cid is not None:
                 server.on_disconnect(cid, token, reason=type(e).__name__)
         finally:
+            if watchdog:
+                watchdog.cancel()
             writer.close()
 
     tcp = await asyncio.start_server(handle, host, port)

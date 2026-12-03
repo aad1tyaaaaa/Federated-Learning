@@ -23,8 +23,12 @@ MAX_FRAME = 512 * 2**20  # 512 MiB hard limit against corrupt length prefixes
 ALLOWED_DTYPES = {"float32", "float64", "int64", "int32", "uint8", "float16", "int8"}
 _U32 = struct.Struct(">I")
 
-# Message types
-HELLO, TASK, UPDATE, ACK, REJECT, BYE = "HELLO", "TASK", "UPDATE", "ACK", "REJECT", "BYE"
+# Message types. HEARTBEAT keeps idle connections observably alive: both ends send one
+# when they have sent nothing for `hb_interval_s`, and drop the connection when no byte
+# has arrived for `hb_timeout_s` (pause, blackhole, crash; see fl/server.py, fl/client.py).
+HELLO, TASK, UPDATE, ACK, REJECT, BYE, HEARTBEAT = (
+    "HELLO", "TASK", "UPDATE", "ACK", "REJECT", "BYE", "HEARTBEAT")
+CHUNK = 256 * 1024  # receive granularity: liveness is tracked per chunk, not per frame
 
 Tensors = Mapping[str, np.ndarray]
 
@@ -84,11 +88,26 @@ async def send(writer: asyncio.StreamWriter, header: dict, tensors: Tensors | No
     return len(frame)
 
 
-async def recv(reader: asyncio.StreamReader) -> tuple[dict, dict[str, np.ndarray], int]:
-    """Receive one message. Raises asyncio.IncompleteReadError on EOF."""
+async def recv(reader: asyncio.StreamReader, on_progress=None) -> tuple[dict, dict[str, np.ndarray], int]:
+    """Receive one message. Raises asyncio.IncompleteReadError on EOF.
+
+    `on_progress()` is called after every chunk, so a watchdog can tell a slow transfer
+    (bytes still arriving) from a dead link (nothing arriving).
+    """
     (n,) = _U32.unpack(await reader.readexactly(4))
+    if on_progress:
+        on_progress()
     if n > MAX_FRAME:
         raise ProtocolError(f"frame length {n} exceeds limit")
-    body = await reader.readexactly(n)
+    if on_progress is None:
+        body = await reader.readexactly(n)
+    else:
+        parts, left = [], n
+        while left:
+            part = await reader.readexactly(min(CHUNK, left))
+            parts.append(part)
+            left -= len(part)
+            on_progress()
+        body = b"".join(parts)
     header, tensors = decode_body(body)
     return header, tensors, n + 4

@@ -1,8 +1,20 @@
-"""FL client: connect, wait for TASKs, train locally, send UPDATEs. Reconnects after
-pauses, kills or network loss.
+"""FL client: connect, wait for TASKs, train locally, send UPDATEs. Survives pauses,
+blackholes, kills and reconnects.
 
   python -m fl.client --server fl6g-server:7000 --cid 0 \
-      --shard /data/shards/fmnist_K4_a0.5_s0/client_0.npz --model mcmahan_cnn
+      --shard /data/shards/<partition>/client_0.npz --model mcmahan_cnn
+
+Structure:
+  * a connection loop (connect with a timeout, HELLO, then read frames),
+  * a worker that trains tasks one at a time in a thread,
+  * an outbox: a finished update stays in the outbox until the server answers it with
+    ACK or REJECT. If the connection dies first (pause, blackhole, crash of the link), the
+    update is re-sent after reconnecting and the server judges it (usually stale/late),
+  * a heartbeat/watchdog: send HEARTBEAT when idle; drop the connection if no byte has
+    arrived for hb_timeout_s, then reconnect.
+
+Timing (Unix wall clock, same host clock as the server): recv_done, train_start,
+train_end, upload_start are sent in every UPDATE header (see fl/server.py).
 """
 from __future__ import annotations
 
@@ -39,45 +51,150 @@ def cgroup_usage() -> dict:
     return out
 
 
-async def run_client(server: str, cid: int, shard: str, model_name: str,
-                     retry_s: float = 1.0, max_retry_s: float = 10.0) -> None:
-    x, y = load_shard(shard)
-    model = build_model(model_name, 0)
-    host, port = server.rsplit(":", 1)
-    log(ev="init", cid=cid, n_samples=len(x), threads=torch.get_num_threads())
-    delay = retry_s
-    while True:
+class Client:
+    def __init__(self, server: str, cid: int, shard: str, model_name: str, *, train_fn=None,
+                 retry_s: float = 1.0, max_retry_s: float = 5.0, connect_timeout_s: float = 5.0,
+                 hb_interval_s: float = 2.0, hb_timeout_s: float = 20.0):
+        self.x, self.y = load_shard(shard)
+        self.cid = cid
+        self.model = build_model(model_name, 0)
+        self.host, port = server.rsplit(":", 1)
+        self.port = int(port)
+        self.train_fn = train_fn or local_train
+        self.retry_s, self.max_retry_s, self.connect_timeout_s = retry_s, max_retry_s, connect_timeout_s
+        self.hb_interval_s, self.hb_timeout_s = hb_interval_s, hb_timeout_s
+        self.queue: asyncio.Queue = asyncio.Queue()
+        self.outbox: dict | None = None    # {"header":..., "weights":...} awaiting ACK/REJECT
+        self.writer: asyncio.StreamWriter | None = None
+        self.lock = asyncio.Lock()
+        self.last_rx = self.last_tx = time.monotonic()
+        self.done = asyncio.Event()
+
+    # ---- sending -------------------------------------------------------------------------
+    async def _send(self, header, tensors=None) -> bool:
+        w = self.writer
+        if w is None or w.is_closing():
+            return False
         try:
-            reader, writer = await asyncio.open_connection(host, int(port))
-        except OSError as e:
-            log(ev="connect_failed", error=type(e).__name__, retry_in=delay)
-            await asyncio.sleep(delay)
-            delay = min(delay * 2, max_retry_s)
-            continue
-        delay = retry_s
+            async with self.lock:
+                await P.send(w, header, tensors)
+            self.last_tx = time.monotonic()
+            # drain() returns normally after an abort, so check the connection survived
+            return not w.is_closing()
+        except (ConnectionError, OSError):
+            return False
+
+    async def flush_outbox(self, resent: bool = False) -> None:
+        ob = self.outbox
+        if ob is None:
+            return
+        ob["header"]["timing"]["upload_start_unix"] = time.time()
+        ob["header"]["timing"]["resent"] = resent or ob.get("tries", 0) > 0
+        ob["tries"] = ob.get("tries", 0) + 1
+        ok = await self._send(ob["header"], ob["weights"])
+        log(ev="update_sent" if ok else "update_send_failed", task=ob["header"]["task_id"],
+            resent=ob["header"]["timing"]["resent"])
+
+    # ---- worker --------------------------------------------------------------------------
+    async def worker(self) -> None:
+        while True:
+            header, tensors, recv_done = await self.queue.get()
+            set_weights(self.model, tensors)
+            t0 = time.time()
+            stats = await asyncio.to_thread(self.train_fn, self.model, self.x, self.y,
+                                            header["config"], header["seed"])
+            t1 = time.time()
+            self.outbox = {"header": {"type": P.UPDATE, "task_id": header["task_id"],
+                                      "base_version": header["version"], "round": header["round"],
+                                      "n_samples": int(len(self.x)), **stats,
+                                      "timing": {"recv_done_unix": recv_done, "train_start_unix": t0,
+                                                 "train_end_unix": t1}},
+                           "weights": get_weights(self.model)}
+            log(ev="trained", task=header["task_id"], round=header["round"], **stats)
+            await self.flush_outbox()
+            while self.outbox is not None:  # one task at a time: wait for ACK/REJECT
+                await asyncio.sleep(0.05)
+
+    # ---- connection ----------------------------------------------------------------------
+    async def watchdog(self, writer) -> None:
+        while not writer.is_closing():
+            await asyncio.sleep(min(self.hb_interval_s, self.hb_timeout_s) / 2)
+            now = time.monotonic()
+            if self.hb_timeout_s and now - self.last_rx > self.hb_timeout_s:
+                log(ev="hb_timeout", silent_s=round(now - self.last_rx, 1))
+                writer.transport.abort()
+                return
+            if now - self.last_tx >= self.hb_interval_s and not self.lock.locked():
+                asyncio.ensure_future(self._send({"type": P.HEARTBEAT}))
+
+    def _progress(self):
+        self.last_rx = time.monotonic()
+
+    async def session(self, reader, writer) -> bool:
+        """One connection. Returns True when the server said BYE."""
+        self.writer = writer
+        self.last_rx = self.last_tx = time.monotonic()
+        hello = {"type": P.HELLO, "cid": self.cid, "n_samples": int(len(self.x)),
+                 "pending_task": self.outbox["header"]["task_id"] if self.outbox else None}
+        if not await self._send(hello):
+            return False
+        # Every task sent on an earlier connection was cancelled by the server when that
+        # connection dropped (or at this HELLO), so tasks that never started are dropped.
+        # A task already in training still finishes; the server judges its update.
+        dropped = []
+        while not self.queue.empty():
+            dropped.append(self.queue.get_nowait()[0]["task_id"])
+        log(ev="connected", pending_task=hello["pending_task"], dropped_queued=dropped)
+        wd = asyncio.ensure_future(self.watchdog(writer))
         try:
-            await P.send(writer, {"type": P.HELLO, "cid": cid, "n_samples": int(len(x))})
-            log(ev="connected")
+            if self.outbox is not None:
+                asyncio.ensure_future(self.flush_outbox(resent=True))
             while True:
-                header, tensors, _ = await P.recv(reader)
+                header, tensors, _ = await P.recv(reader, self._progress)
                 kind = header.get("type")
                 if kind == P.TASK:
-                    set_weights(model, tensors)
-                    stats = await asyncio.to_thread(local_train, model, x, y, header["config"], header["seed"])
-                    await P.send(writer, {"type": P.UPDATE, "task_id": header["task_id"],
-                                          "base_version": header["version"], "round": header["round"],
-                                          "n_samples": int(len(x)), **stats}, get_weights(model))
-                    log(ev="update_sent", task=header["task_id"], round=header["round"], **stats)
+                    self.queue.put_nowait((header, tensors, time.time()))
+                    log(ev="task_received", task=header["task_id"], round=header["round"],
+                        version=header["version"], queued=self.queue.qsize())
+                elif kind in (P.ACK, P.REJECT):
+                    if self.outbox is not None and self.outbox["header"]["task_id"] == header.get("task_id"):
+                        self.outbox = None
+                    log(ev=kind.lower(), task=header.get("task_id"), reason=header.get("reason"))
                 elif kind == P.BYE:
                     log(ev="bye", reason=header.get("reason"), **cgroup_usage())
-                    writer.close()
-                    return
-                elif kind in (P.ACK, P.REJECT):
-                    log(ev=kind.lower(), task=header.get("task_id"), reason=header.get("reason"))
-        except (asyncio.IncompleteReadError, ConnectionError, OSError, P.ProtocolError) as e:
-            log(ev="disconnected", error=type(e).__name__, retry_in=delay)
-            writer.close()
-            await asyncio.sleep(delay)
+                    return True
+        finally:
+            wd.cancel()
+            self.writer = None
+            writer.transport.abort()
+
+    async def run(self) -> None:
+        log(ev="init", cid=self.cid, n_samples=len(self.x), threads=torch.get_num_threads())
+        worker = asyncio.ensure_future(self.worker())
+        delay = self.retry_s
+        try:
+            while True:
+                try:
+                    reader, writer = await asyncio.wait_for(
+                        asyncio.open_connection(self.host, self.port), self.connect_timeout_s)
+                except (OSError, asyncio.TimeoutError) as e:
+                    log(ev="connect_failed", error=type(e).__name__, retry_in=delay)
+                    await asyncio.sleep(delay)
+                    delay = min(delay * 2, self.max_retry_s)
+                    continue
+                delay = self.retry_s
+                try:
+                    if await self.session(reader, writer):
+                        return
+                except (asyncio.IncompleteReadError, ConnectionError, OSError, P.ProtocolError) as e:
+                    log(ev="disconnected", error=type(e).__name__, retry_in=delay)
+                await asyncio.sleep(delay)
+        finally:
+            worker.cancel()
+
+
+async def run_client(server: str, cid: int, shard: str, model_name: str, **kw) -> None:
+    await Client(server, cid, shard, model_name, **kw).run()
 
 
 def main():
@@ -87,9 +204,12 @@ def main():
     ap.add_argument("--shard", required=True)
     ap.add_argument("--model", default="mcmahan_cnn")
     ap.add_argument("--threads", type=int, default=1)
+    ap.add_argument("--hb-interval", type=float, default=2.0)
+    ap.add_argument("--hb-timeout", type=float, default=20.0)
     a = ap.parse_args()
     torch.set_num_threads(a.threads)
-    asyncio.run(run_client(a.server, a.cid, a.shard, a.model))
+    asyncio.run(run_client(a.server, a.cid, a.shard, a.model,
+                           hb_interval_s=a.hb_interval, hb_timeout_s=a.hb_timeout))
 
 
 if __name__ == "__main__":

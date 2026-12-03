@@ -13,15 +13,28 @@ Server API available to strategies (see fl/server.py):
     srv.n_samples(cid)             client's reported local sample count
     srv.rng                        numpy Generator seeded from the run seed
     srv.dispatch(cid, cfg, round_, deadline_s=None) -> Task
-    srv.commit(weights, info)      install new global weights (version += 1, logged, evaluated)
+    srv.expire(task_id)            expire an outstanding task now (its late update is rejected)
+    srv.commit(weights, info)      install new global weights (version += 1, logged, and
+                                   evaluated per the server's eval cadence)
     srv.call_later(delay_s, fn)    timer
     srv.log(event, **fields)       append to events.jsonl
     srv.stop(reason)
 
 The server checks every update before the strategy sees it, and rejects these:
-    unknown_task, wrong_client, duplicate (task already answered), late (task expired or
-    cancelled, or arrived after its deadline). Strategy.validate() adds method-specific
-    checks, e.g. staleness.
+    unknown_task, wrong_client,
+    duplicate        task already answered (accepted or rejected),
+    late             task expired, or arrived after its deadline, or was cancelled while
+                     the global model has not moved on,
+    stale            task was cancelled (client disconnected) and the global model has
+                     moved on since the task's base version,
+    version_mismatch the update claims another base version than its task,
+    bad_shape / bad_dtype / non_finite   tensors don't match the global model (names,
+                     shapes, dtypes) or contain NaN/inf.
+Strategy.validate() adds method-specific checks, e.g. staleness.
+
+Any rejection of an *outstanding* task that belongs to the sender ends that task:
+task.state = "rejected" and Strategy.on_task_cancelled() is called, so a synchronous
+round never waits for a task whose update has already been thrown away.
 """
 from __future__ import annotations
 
@@ -39,6 +52,8 @@ class Task:
     deadline_at: Optional[float] = None
     state: str = "outstanding"  # outstanding | done | rejected | expired | cancelled
     config: dict = field(default_factory=dict)
+    k: int = 0                  # how many tasks this client had been sent before this one
+    sent_at_unix: float = 0.0
 
 
 @dataclass

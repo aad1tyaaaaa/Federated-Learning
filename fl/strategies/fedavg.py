@@ -3,21 +3,33 @@ Learning of Deep Networks from Decentralized Data", AISTATS 2017, Algorithm 1.
 
 Server, each round t:
     m = max(C * K, 1);  S_t = random set of m clients
-    for k in S_t in parallel: w^k_{t+1} = ClientUpdate(k, w_t)   (E epochs, batch B, lr eta)
+    for k in S_t in parallel: w^k_{t+1} = ClientUpdate(k, w_t)   (local SGD, batch B, lr eta)
     w_{t+1} = sum_{k in S_t} (n_k / m_t) w^k_{t+1},   m_t = sum_{k in S_t} n_k
 
+Local work (planner decision, Phase 2): a FIXED number of local SGD steps per round,
+`local_steps` (default 50), so every client does equal work per round. The paper's
+E-epochs mode is available with `local_epochs` (and no `local_steps`); it is tested.
+
 Engine-specific choices (the paper assumes every selected client returns):
-  * K is the set of clients connected when the round starts.
-  * A selected client that disconnects has its task cancelled. If `round_deadline_s` is
-    set, a task that misses the deadline expires and its late update is rejected. The
-    round then aggregates over the updates that did arrive (normalized by their n_k). A
-    round with no updates leaves the model unchanged.
+  * K is the set of clients connected when the round starts. A round starts only when at
+    least `min_clients` clients are connected (otherwise it waits, logged as round_wait).
+  * Safety timeout `round_timeout_s` (fixed per run; the orchestrator's default is 3x the
+    healthy round time predicted from the host calibration; None/0 = wait forever, as in
+    the paper). A task still outstanding at the timeout expires and its update is
+    rejected as late. A selected client that disconnects has its task cancelled.
+  * When every selected task has been answered, expired, cancelled or rejected, the round
+    aggregates over the updates that arrived (normalized by their n_k) if at least
+    `min_clients` (default 2; capped at the number selected) arrived. Otherwise the round
+    is skipped: logged as round_skipped, the model is unchanged, and the round counts.
+  * This timeout is a fixed safety net, NOT the adaptive deadline of ADD: it never changes
+    during a run, so baseline and ADD stay distinguishable.
   * An update whose base version is not the current global version is rejected as stale
     (cannot happen in a correct synchronous run; kept as a guard).
 """
 from __future__ import annotations
 
 import math
+import time
 from collections import OrderedDict
 
 import numpy as np
@@ -43,13 +55,24 @@ class FedAvg(Strategy):
 
     def __init__(self, params: dict):
         super().__init__(params)
+        if "round_deadline_s" in params:
+            raise ValueError("round_deadline_s was renamed to round_timeout_s (Phase 2)")
         self.rounds = int(params["rounds"])
         self.fraction = float(params.get("fraction", 1.0))
-        self.round_deadline_s = params.get("round_deadline_s")
+        t = params.get("round_timeout_s")
+        self.round_timeout_s = float(t) if t else None
+        self.min_clients = int(params.get("min_clients", 2))
+        c = params.get("client", {})
+        if "local_epochs" in c and "local_steps" not in c:
+            self.local = {"local_epochs": int(c["local_epochs"])}
+        else:
+            self.local = {"local_steps": int(c.get("local_steps", 50))}
         self.round = 0
         self.pending: set[int] = set()
+        self.n_selected = 0
         self.results: list[Update] = []
         self.round_started_at = 0.0
+        self._waiting = False
 
     def on_start(self, srv) -> None:
         self.start_round(srv)
@@ -63,16 +86,22 @@ class FedAvg(Strategy):
         if self.round >= self.rounds:
             srv.stop("rounds_done")
             return
-        if not srv.connected():
-            srv.log("round_wait", round=self.round, reason="no_clients")
-            srv.call_later(1.0, lambda: self.start_round(srv))
+        need = max(self.min_clients, 1)
+        if len(srv.connected()) < need:
+            if not self._waiting:
+                srv.log("round_wait", round=self.round, connected=srv.connected(), need=need)
+                self._waiting = True
+            srv.call_later(0.5, lambda: self.start_round(srv))
             return
+        self._waiting = False
         self.round_started_at = srv.now()
         self.results, self.pending = [], set()
         selected = self.select(srv)
-        srv.log("round_start", round=self.round, selected=selected, version=srv.version)
+        self.n_selected = len(selected)
+        srv.log("round_start", round=self.round, selected=selected, version=srv.version,
+                timeout_s=self.round_timeout_s)
         for cid in selected:
-            task = srv.dispatch(cid, self.client_config(srv, cid), self.round, self.round_deadline_s)
+            task = srv.dispatch(cid, self.client_config(srv, cid), self.round, self.round_timeout_s)
             self.pending.add(task.task_id)
 
     def validate(self, srv, upd: Update):
@@ -86,8 +115,9 @@ class FedAvg(Strategy):
         self._maybe_finish(srv)
 
     def on_task_expired(self, srv, task: Task) -> None:
-        self.pending.discard(task.task_id)
-        self._maybe_finish(srv)
+        if task.task_id in self.pending:
+            self.pending.discard(task.task_id)
+            self._maybe_finish(srv)
 
     on_task_cancelled = on_task_expired
 
@@ -100,17 +130,21 @@ class FedAvg(Strategy):
     def _maybe_finish(self, srv) -> None:
         if self.pending:
             return
-        info = {"round": self.round, "n_updates": len(self.results),
+        need = min(self.min_clients, self.n_selected)
+        info = {"round": self.round, "n_updates": len(self.results), "n_selected": self.n_selected,
                 "clients": sorted(u.cid for u in self.results),
-                "round_s": srv.now() - self.round_started_at}
-        if self.results:
-            srv.commit(self.aggregate(srv, self.results), info)
+                "round_s": round(srv.now() - self.round_started_at, 4)}
+        if self.results and len(self.results) >= need:
+            t0 = time.perf_counter()
+            w = self.aggregate(srv, self.results)
+            info["agg_s"] = round(time.perf_counter() - t0, 4)
+            srv.commit(w, info)
         else:
-            srv.log("round_empty", **info)
+            srv.counters["rounds_skipped"] += 1
+            srv.log("round_skipped", min_clients=need, **info)
         self.round += 1
         self.start_round(srv)
 
     def client_config(self, srv, cid: int) -> dict:
         c = self.params.get("client", {})
-        return {"lr": c.get("lr", 0.05), "batch_size": c.get("batch_size", 32),
-                "local_epochs": c.get("local_epochs", 1), "local_steps": c.get("local_steps")}
+        return {"lr": c.get("lr", 0.05), "batch_size": c.get("batch_size", 32), **self.local}

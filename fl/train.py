@@ -14,10 +14,10 @@ from .data import to_tensor_batch
 def local_train(model: torch.nn.Module, x: np.ndarray, y: np.ndarray, cfg: dict, seed: int) -> dict:
     """Plain minibatch SGD as in FedAvg (McMahan et al. 2017, Algorithm 1, ClientUpdate).
 
-    cfg: lr, batch_size, and either local_steps (fixed work, overrides epochs) or
+    cfg: lr, batch_size, and either local_steps (fixed work K per round: the default) or
     local_epochs (E passes over the local data; the last partial batch is kept).
     Determinism: batch order is drawn from `seed`, which the server derives from
-    (run seed, client, round), so paired arms see identical batch sequences.
+    (run seed, client, k = the client's task count), so paired arms see identical batches.
     """
     rng = np.random.default_rng(seed)
     torch.manual_seed(seed)
@@ -27,8 +27,10 @@ def local_train(model: torch.nn.Module, x: np.ndarray, y: np.ndarray, cfg: dict,
     n = len(x)
     if cfg.get("local_steps"):
         total = int(cfg["local_steps"])
+    elif cfg.get("local_epochs"):
+        total = int(cfg["local_epochs"]) * math.ceil(n / b)
     else:
-        total = int(cfg.get("local_epochs", 1)) * math.ceil(n / b)
+        raise ValueError("task config needs local_steps or local_epochs")
     steps, loss_sum, t0 = 0, 0.0, time.perf_counter()
     while steps < total:
         perm = rng.permutation(n)
