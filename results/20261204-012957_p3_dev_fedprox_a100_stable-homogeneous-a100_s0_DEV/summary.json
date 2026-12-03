@@ -1,0 +1,240 @@
+{
+ "run_id": "20261204-012957_p3_dev_fedprox_a100_stable-homogeneous-a100_s0_DEV",
+ "strategy": {
+  "name": "fedprox",
+  "params": {
+   "name": "fedprox",
+   "rounds": 1000,
+   "fraction": 1.0,
+   "min_clients": 2,
+   "round_timeout_s": 41.7,
+   "client": {
+    "lr": 0.05,
+    "batch_size": 32,
+    "local_steps": 25
+   },
+   "mu": 0.001
+  }
+ },
+ "stop_reason": "time_budget",
+ "versions": 42,
+ "t_end_s": 601.005,
+ "t_start_unix": 1796328082.499539,
+ "eval_set": "val",
+ "counters": {
+  "joins": 4,
+  "dispatched": 172,
+  "accepted": 171,
+  "commits": 42,
+  "leaves": 3
+ },
+ "bytes_sent": 1144527189,
+ "bytes_recv": 1137891336,
+ "model_bytes": 6653480,
+ "traffic": {
+  "bytes_down": 1144527189,
+  "bytes_up": 1137891336,
+  "extra_down": 0,
+  "extra_up": 0,
+  "per_client": {
+   "0": {
+    "up": 286137414,
+    "down": 286132470,
+    "extra_down": 0,
+    "extra_up": 0
+   },
+   "1": {
+    "up": 286137382,
+    "down": 286132274,
+    "extra_down": 0,
+    "extra_up": 0
+   },
+   "2": {
+    "down": 286131696,
+    "up": 286136152,
+    "extra_down": 0,
+    "extra_up": 0
+   },
+   "3": {
+    "down": 286130749,
+    "up": 279480388,
+    "extra_down": 0,
+    "extra_up": 0
+   }
+  }
+ },
+ "metrics": {
+  "time_budget_s": 600.0,
+  "acc_time_area": 0.7616775066999998,
+  "final_accuracy": 0.8418,
+  "time_to_target": {
+   "target": 0.7,
+   "t_s": 83.32,
+   "version": 6,
+   "censored": false
+  },
+  "accepted_by_client": {
+   "0": 43,
+   "1": 43,
+   "2": 43,
+   "3": 42
+  },
+  "achieved_slowdown": {
+   "0": {
+    "step_ms": 115.3,
+    "achieved": 1.14,
+    "target": 1.0,
+    "n_tasks": 43
+   },
+   "1": {
+    "step_ms": 99.85,
+    "achieved": 0.987,
+    "target": 1.0,
+    "n_tasks": 43
+   },
+   "2": {
+    "step_ms": 102.48,
+    "achieved": 1.013,
+    "target": 1.0,
+    "n_tasks": 43
+   },
+   "3": {
+    "step_ms": 81.85,
+    "achieved": 0.809,
+    "target": 1.0,
+    "n_tasks": 42
+   }
+  }
+ },
+ "final_accuracy": 0.8418,
+ "final_version_evaluated": 42,
+ "best_accuracy": 0.848,
+ "timing": {
+  "clock": "unix time on the shared host clock (see fl/server.py)",
+  "clients": {
+   "0": {
+    "download_s": {
+     "median": 0.596,
+     "total": 28.3
+    },
+    "queue_s": {
+     "median": 0.003,
+     "total": 0.14
+    },
+    "compute_s": {
+     "median": 2.883,
+     "total": 124.62
+    },
+    "upload_s": {
+     "median": 0.593,
+     "total": 26.0
+    },
+    "turnaround_s": {
+     "median": 4.076,
+     "total": 179.17
+    },
+    "idle_wait_s": {
+     "median": 9.765,
+     "total": 414.84
+    },
+    "n_tasks": 43
+   },
+   "1": {
+    "download_s": {
+     "median": 1.189,
+     "total": 54.07
+    },
+    "queue_s": {
+     "median": 0.004,
+     "total": 0.18
+    },
+    "compute_s": {
+     "median": 2.496,
+     "total": 115.16
+    },
+    "upload_s": {
+     "median": 1.175,
+     "total": 50.91
+    },
+    "turnaround_s": {
+     "median": 4.871,
+     "total": 220.43
+    },
+    "idle_wait_s": {
+     "median": 8.892,
+     "total": 375.33
+    },
+    "n_tasks": 43
+   },
+   "2": {
+    "download_s": {
+     "median": 2.914,
+     "total": 128.52
+    },
+    "queue_s": {
+     "median": 0.005,
+     "total": 0.3
+    },
+    "compute_s": {
+     "median": 2.562,
+     "total": 123.13
+    },
+    "upload_s": {
+     "median": 2.888,
+     "total": 124.24
+    },
+    "turnaround_s": {
+     "median": 8.38,
+     "total": 376.33
+    },
+    "idle_wait_s": {
+     "median": 5.334,
+     "total": 222.83
+    },
+    "n_tasks": 43
+   },
+   "3": {
+    "download_s": {
+     "median": 5.803,
+     "total": 247.3
+    },
+    "queue_s": {
+     "median": 0.004,
+     "total": 0.19
+    },
+    "compute_s": {
+     "median": 2.046,
+     "total": 97.41
+    },
+    "upload_s": {
+     "median": 5.769,
+     "total": 242.57
+    },
+    "turnaround_s": {
+     "median": 13.638,
+     "total": 587.54
+    },
+    "idle_wait_s": {
+     "median": 0.072,
+     "total": 3.6
+    },
+    "n_tasks": 42
+   }
+  },
+  "aggregation_s": {
+   "median": 0.0635,
+   "total": 3.021
+  },
+  "round_s": {
+   "median": 13.649,
+   "min": 13.259,
+   "max": 20.841
+  }
+ },
+ "server_cgroup": {
+  "memory_peak_mb": 523.4,
+  "cpu_usage_s": 465.9,
+  "nr_throttled": 0,
+  "throttled_s": 0.0
+ }
+}
