@@ -145,16 +145,25 @@ def _check_availability(events: list[dict]) -> None:
 
 # ---- execution ------------------------------------------------------------------------------
 class DockerBackend:
-    """Applies primitive events to containers (host side, via the docker CLI)."""
+    """Applies primitive events to containers (host side, via the docker CLI).
 
-    def __init__(self, sh: Callable):
+    `netctl` maps a client container to a sidecar that shares its network namespace
+    (`--network container:<client>`, own unthrottled cgroup). tc runs there, so applying a
+    link change does not wait on the client's CPU quota (Phase 2 harsh run: `docker exec`
+    into a 0.13-core client lagged up to 3.8 s). A started (crashed) client gets a fresh
+    netns, so its sidecar is restarted right after it to join the new one.
+    """
+
+    def __init__(self, sh: Callable, netctl: Optional[dict[str, str]] = None):
         self.sh = sh
+        self.netctl = netctl or {}
 
     def tc(self, container: str, cmds) -> tuple[bool, str, dict]:
         """Apply and read back in ONE docker exec (keeps the apply latency low)."""
         script = links.as_script(cmds) + "\n" + "\n".join(
             f"echo '#{dev}'; tc -j qdisc show dev {dev}" for dev in links.DEVS)
-        r = self.sh(["docker", "exec", container, "sh", "-c", script], check=False, timeout=30)
+        target = self.netctl.get(container, container)
+        r = self.sh(["docker", "exec", target, "sh", "-c", script], check=False, timeout=30)
         rb, dev = {}, None
         for line in (r.stdout or "").splitlines():
             if line.startswith("#"):
@@ -168,7 +177,11 @@ class DockerBackend:
 
     def docker(self, verb: str, container: str) -> tuple[bool, str]:
         r = self.sh(["docker", verb, container], check=False, timeout=60)
-        return r.returncode == 0, (r.stderr or "").strip()[-300:]
+        ok, err = r.returncode == 0, (r.stderr or "").strip()[-300:]
+        if ok and verb == "start" and container in self.netctl:
+            r = self.sh(["docker", "restart", "-t", "0", self.netctl[container]], check=False, timeout=60)
+            ok, err = r.returncode == 0, (r.stderr or "").strip()[-300:]
+        return ok, err
 
 
 class Runner(threading.Thread):

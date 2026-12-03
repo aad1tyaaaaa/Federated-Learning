@@ -125,6 +125,7 @@ class Run:
                                "seed": self.seed, "data_seed": self.data_seed, "scenario": self.scenario,
                                "warnings": []}
         self.containers: list[str] = []
+        self.netctl: dict[str, str] = {}  # client container -> tc sidecar
         self.runner = None
 
     # ---- configuration --------------------------------------------------------------------------
@@ -311,6 +312,12 @@ class Run:
                 "--cid", str(i), "--shard", f"{data['dir']}/client_{i}.npz",
                 "--model", self.cfg.get("model", "mcmahan_cnn"), "--threads", str(c.get("threads", 1)),
                 "--hb-interval", str(scfg["hb_interval_s"]), "--hb-timeout", str(scfg["hb_timeout_s"])])
+            # tc sidecar: shares the client's netns, runs on the server's cores, never throttled
+            self.netctl[name] = f"{name}-net"
+            self.containers.insert(0, self.netctl[name])
+            sh(["docker", "run", "-d", "--name", self.netctl[name], "--network", f"container:{name}",
+                "--cap-add", "NET_ADMIN", "--memory", "64m", "--cpuset-cpus", self.placement["server_cpuset"],
+                "--label", f"fl6g.run={self.run_id}", self.image, "sleep", "infinity"])
             up = seeded(c.get("up"), netem_seed(self.seed, i, "up"))
             down = seeded(c.get("down"), netem_seed(self.seed, i, "down"))
             self.client_rows.append({"cid": i, "container": name, "cpuset": cpuset, "cpus": c["cpus"],
@@ -322,7 +329,7 @@ class Run:
             self.manifest["warnings"].append("SMOKE: CPU quotas taken from `speed` without calibration")
 
     def apply_links(self):
-        backend = timeline.DockerBackend(sh)
+        backend = timeline.DockerBackend(sh, self.netctl)
         for r in self.client_rows:
             ok, err, rb = backend.tc(r["container"], links.setup_ifb_cmds() + links.link_cmds(r["up"], r["down"]))
             if not ok:
@@ -431,7 +438,7 @@ class Run:
         open(os.path.join(self.out, "control", "start"), "w").close()
         self.manifest["start_signal_unix"] = time.time()
         if tl["events"]:
-            self.runner = timeline.Runner(tl, containers, base, timeline.DockerBackend(sh), t0,
+            self.runner = timeline.Runner(tl, containers, base, timeline.DockerBackend(sh, self.netctl), t0,
                                           log_path=os.path.join(self.out, "timeline_applied.jsonl"),
                                           on_log=self._log_event)
             self.runner.start()
@@ -463,7 +470,7 @@ class Run:
     # ---- results ----------------------------------------------------------------------------
     def collect(self):
         peaks = {}
-        for c in self.containers:
+        for c in [c for c in self.containers if c not in self.netctl.values()]:
             r = sh(["docker", "logs", c], check=False)
             text = r.stdout + r.stderr
             with open(os.path.join(self.out, "logs", f"{c.split('-', 2)[-1]}.log"), "w") as f:

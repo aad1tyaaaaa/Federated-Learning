@@ -167,6 +167,28 @@ class TestRunner(unittest.TestCase):
         self.assertEqual(r.summary(TOL_S)["skipped"], 1)
 
 
+class TestDockerBackend(unittest.TestCase):
+    def test_tc_runs_in_sidecar_and_start_restarts_it(self):
+        calls = []
+
+        class R:
+            returncode, stdout, stderr = 0, "", ""
+
+        def sh(cmd, check=True, timeout=None):
+            calls.append(cmd)
+            return R()
+
+        be = timeline.DockerBackend(sh, {"c0": "c0-net"})
+        be.tc("c0", links.link_cmds({"delay_ms": 5}, {"delay_ms": 5}))
+        be.tc("c1", links.link_cmds({"delay_ms": 5}, {"delay_ms": 5}))  # no sidecar: exec in the client
+        self.assertEqual([c[2] for c in calls], ["c0-net", "c1"])
+        calls.clear()
+        be.docker("start", "c0")
+        be.docker("pause", "c0")
+        self.assertEqual(calls, [["docker", "start", "c0"], ["docker", "restart", "-t", "0", "c0-net"],
+                                 ["docker", "pause", "c0"]])
+
+
 class TestPresets(unittest.TestCase):
     def test_axes(self):
         self.assertEqual(presets.system("severe", 4), [1, 2, 4, 8])
