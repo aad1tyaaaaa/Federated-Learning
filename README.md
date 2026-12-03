@@ -35,7 +35,9 @@ hard-coded.
 - [x] Phase 1: FL engine + FedAvg on the emulated testbed (dev laptop smoke run)
 - [x] Phase 2: emulation layer: per-task timing, CPU calibration, timeline scheduler
       (link changes, Gilbert-Elliott, sleep/blackhole/crash), scenario presets
-- [ ] Phase 3+: methods per challenge, experiments, report
+- [x] Phase 3: data-heterogeneity methods FedProx, SCAFFOLD, FedNova (+ `fedavg_wait`
+      baseline), run metrics, batch runner, dev tuning and comparison (DEV, not for the report)
+- [ ] Phase 4+: system heterogeneity / dynamicity methods, target-host experiments, report
 
 ## Running
 
@@ -50,6 +52,9 @@ python3 -m emu.calibrate [--accept-warnings]      # -> calibration/<fingerprint>
 # one experiment = scenario presets (network, system, data) + method + seed
 #   -> results/<timestamp>_<name>_<network>-<system>-a<alpha>_s<seed>/ (report.md, plot.png, ...)
 python3 -m emu.orchestrator configs/phase2_stable_mild_a0.5.toml [--seed N] [--accept-warnings]
+# a batch of (config, seed) cells, one at a time, resumable -> results/batches/<name>/
+python3 -m emu.batch configs/batches/p3_tuning.toml [--accept-warnings]
+python3 -m emu.freeze results/batches/p3_tuning     # -> configs/frozen.toml
 ```
 
 Presets (`emu/presets.py`): network `stable | moderate | harsh`, system

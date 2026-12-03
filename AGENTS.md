@@ -82,6 +82,11 @@ profile, so dev benchmarks are not representative.
 - One event-driven server. A strategy object decides *when* to aggregate and *how* to
   weight updates, so synchronous (FedAvg/FedProx/SCAFFOLD/FedNova/ADD), asynchronous
   (FedAsync), and semi-asynchronous (SAFA/FedBuff/FedAT) methods share one engine.
+- Implemented (`fl/strategies/`): `fedavg` (3x-healthy-round safety timeout + min_clients),
+  `fedavg_wait` (no timeout: the straggler-cost baseline), `fedprox`, `scaffold`, `fednova`.
+  Each docstring has the paper's equations and every engine-specific choice.
+- Method state that travels with the model (SCAFFOLD controls) uses extra tensors in the
+  same frames and is counted separately in traffic stats.
 - Dataset/model to start: Fashion-MNIST + small CNN. Dirichlet label partitioning with
   alpha ∈ {100, 0.5, 0.1}.
 
@@ -105,6 +110,17 @@ profile, so dev benchmarks are not representative.
    runs without one must say `smoke = true` and are labelled SMOKE.
 10. Tuning runs evaluate on the validation split (`eval_set = "val"`, 5,000 train images held
     out with a fixed `split_seed`); reported runs use `eval_set = "test"`.
+11. Run labels: SMOKE (uncalibrated), CHECK (integration check), TUNING (hyperparameter
+    selection on val), DEV (dev-laptop comparison, not for the report). Only unlabelled
+    ("calibrated") runs from the target host go into the report.
+12. Tuned hyperparameters are frozen in `configs/frozen.toml` with their selection table
+    (`python3 -m emu.freeze`); later comparisons read them from there, never re-tune silently.
+13. CPU quotas stay fixed from calibration during a run (no online correction). The in-run
+    achieved slowdown per client is recorded in every summary as a measured covariate.
+14. Comparisons use a fixed wall-clock budget per comparison and report the
+    accuracy-vs-wall-clock area / budget, final accuracy, time to target (censored if never
+    reached), accepted updates per client and bytes up/down including method extras
+    (`fl/metrics.py`).
 
 ## Workflow (from the planner)
 
@@ -115,8 +131,10 @@ profile, so dev benchmarks are not representative.
 - **Do not start the next phase until the user pastes its prompt.**
 - Tests: `docker run --rm -v "$PWD:/app" -w /app fl6g-torch:p1 python -m unittest discover -s tests -t .`
 - Calibration (once per host / power profile / image): `python3 -m emu.calibrate`.
-- Experiments: `python3 -m emu.orchestrator configs/<file>.toml`. Never `docker run` FL
-  containers by hand for results.
+- Experiments: `python3 -m emu.orchestrator configs/<file>.toml`; batches of
+  (config, seed) cells: `python3 -m emu.batch configs/batches/<name>.toml` (one run at a
+  time, seeded random order, resumable, ledger in `results/batches/<name>/`). Never
+  `docker run` FL containers by hand for results.
 
 ## Repo conventions
 

@@ -73,5 +73,19 @@ class TestBatch(unittest.TestCase):
             self.assertEqual({r["acc_time_area"] for r in rows if r["status"] == "done"}, {"0.4"})
 
 
+class TestFreeze(unittest.TestCase):
+    def test_select_mu_ties_go_to_smaller(self):
+        from emu import freeze
+
+        def row(mu, area):
+            return {"strategy": "fedprox", "acc_time_area": str(area), "final_val_acc": "0.7", "versions": "10",
+                    "run_id": f"r{mu}", "cfg": {"strategy": {"mu": mu}}}
+        mu, grid = freeze.select_mu([row(1.0, 0.50), row(0.1, 0.6005), row(0.01, 0.5990), row(0.001, 0.590)])
+        self.assertEqual(mu, 0.01)               # within 0.002 of the best (0.6005) and smaller
+        self.assertEqual([g["chosen"] for g in grid], [False, True, False, False])
+        mu, _ = freeze.select_mu([row(0.1, 0.61), row(0.01, 0.60)])
+        self.assertEqual(mu, 0.1)
+
+
 if __name__ == "__main__":
     unittest.main()

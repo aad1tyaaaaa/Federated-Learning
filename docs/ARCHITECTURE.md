@@ -90,30 +90,34 @@ bit-identical (tested in `tests/test_e2e.py`).
 
 ### 2.3 Strategy interface
 
-```python
-class Strategy(Protocol):
-    def on_start(self, ctx) -> list[Action]: ...
-    def on_join(self, ctx, client) -> list[Action]: ...
-    def on_update(self, ctx, update) -> list[Action]: ...   # Accept/Reject/Aggregate/Dispatch
-    def on_timer(self, ctx, now) -> list[Action]: ...
-    def aggregate(self, ctx, updates) -> Weights: ...
-    def client_config(self, ctx, client) -> dict: ...         # e.g. FedProx mu, local steps
-```
+The server is strategy-agnostic (`fl/strategies/base.py` documents the full API): a
+strategy reacts to `on_hello / on_start / on_client_joined / on_client_left / on_update /
+on_task_expired / on_task_cancelled`, may veto an update in `validate`, and drives the run
+with `srv.dispatch(cid, cfg, round, deadline)`, `srv.commit(weights, info)`,
+`srv.call_later` and `srv.stop`. `client_config` sends hyperparameters with each task
+(lr, batch, K, FedProx mu, time budget, SCAFFOLD flag).
 
-| Method | When to aggregate | Weighting / client side |
+Method state that travels with the model (SCAFFOLD's c down, dc up, a resynced c_i) rides
+in the same frames as extra tensors named `<tag>/<param>` (`task_payload`,
+`upload_tags`); the server checks them like weights (shape, dtype, finite) and counts
+their bytes separately (`summary.traffic.extra_*`).
+
+| Method (`name`) | When to aggregate | Weighting / client side |
 |---|---|---|
-| FedAvg | all selected clients returned (sync round) | n_k weighted |
-| FedProx | as FedAvg | client adds (mu/2)‖w − w_t‖²; mu=0 ≡ FedAvg (test) |
-| SCAFFOLD | as FedAvg | client/server control variates in `extras` |
-| FedNova | as FedAvg | normalised by local steps tau_k |
+| FedAvg (`fedavg`) | sync round: all selected answered, expired (fixed 3x-healthy timeout) or cancelled; ≥ min_clients | n_k weighted (or `weighting = "uniform"`) |
+| FedAvg-wait (`fedavg_wait`) | as FedAvg, no timeout (waits; only leaves/cancels end a task) | n_k weighted |
+| FedProx (`fedprox`) | as FedAvg | client adds mu (w − w_t) to each gradient; optional per-task time budget (`partial_work`); mu=0 ≡ FedAvg bit-for-bit (test) |
+| SCAFFOLD (`scaffold`) | as FedAvg | option II controls; uniform average, eta_g; c_i committed on ACK, persisted, hash-checked, resynced; 2x bytes |
+| FedNova (`fednova`) | as FedAvg | x − tau_eff Σ p_i (x − y_i)/tau_i (vanilla SGD); equal K ≡ FedAvg |
 | ADD | sync round, deadline adapted per round | updates after deadline rejected |
 | SAFA | semi-async: round ends when a quorum fraction arrives | lag-tolerant caching, staleness bound; stale clients forced to resync |
 | FedAsync | on every update | alpha·s(staleness) mixing |
 | FedBuff | every K buffered updates | staleness-weighted buffer average |
 | FedAT | tiered: sync within tier, async across tiers | tier weighting |
 
-Each implementation follows its original paper. Where the paper underspecifies something,
-we document the choice in `docs/methods/<method>.md`.
+Each implementation follows its original paper. The equations and every engine-specific
+choice (what the paper leaves open or what our engine changes) are in the strategy's
+docstring.
 
 ### 2.4 Client
 - Long-lived process: connect → wait for `TASK` → local train (PyTorch CPU,
@@ -221,6 +225,14 @@ run takes ≈ 40·T_round. See PROGRESS.md (Phase 2, 2g) for numbers and sizing 
   `eval.csv` (version, t_commit_s, accuracy, loss), `summary.json`, `plot.png`, `report.md`.
 - Plots: accuracy vs wall-clock (primary), accuracy vs rounds/versions (secondary),
   bytes sent, rejected-update counts.
+- Metrics (`fl/metrics.py`, in every `summary.json`): accuracy-vs-wall-clock area / fixed
+  budget, final accuracy, time to target accuracy (censored if never reached), accepted
+  updates per client, bytes up/down incl. method extras, in-run achieved slowdown per client
+  (a measured covariate; quotas stay fixed from calibration).
+- Batches (`emu/batch.py`): (config, seed) cells with dotted overrides, run one at a time in
+  a seeded random order; resumable; `results/batches/<name>/ledger.csv` keeps every attempt
+  (failed ones too), `report.md` + plots per group. Labels: SMOKE, CHECK, TUNING, DEV.
+- Tuned values are frozen in `configs/frozen.toml` (`emu/freeze.py`) with the selection table.
 
 ## 5. Repo layout
 
@@ -231,8 +243,8 @@ fl6g/
   research/        LITERATURE_MATRIX.csv  host-inventory/  papers/
   archive/         old-capstone.zip
   docker/          Dockerfile (python + torch-cpu + iproute2 + iperf3)
-  fl/              engine: protocol.py server.py client.py strategies/ data.py models.py
-  emu/             orchestrator.py timeline.py presets.py calibrate.py runlength.py links.py report.py
+  fl/              engine: protocol.py server.py client.py strategies/ data.py models.py train.py metrics.py
+  emu/             orchestrator.py batch.py freeze.py timeline.py presets.py calibrate.py runlength.py links.py report.py
   calibration/     <fingerprint>.json per host/power profile/image
   configs/         experiment TOML files
   scripts/         phase0 checks, benchmarks
