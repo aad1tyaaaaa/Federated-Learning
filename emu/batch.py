@@ -90,12 +90,13 @@ def qc(run_id: str, slow_pct: float = 10.0) -> dict:
         for e in evs:
             if e["ev"] == "update_accepted" and e.get("turnaround_s"):
                 per.setdefault(e["cid"], []).append(float(e["turnaround_s"]))
-        rs = []
-        for v in per.values():
+        rs, by_client = [], {}
+        for c, v in sorted(per.items()):
             v = v[1:]  # first task includes start-up
             if len(v) >= 4:
                 ref_c = sorted(v)[len(v) // 4]
                 rs += [x / ref_c for x in v]
+                by_client[c] = sum(x / ref_c > SLOW_FACTOR_TASK for x in v)
         if len(rs) < 5:
             return {}
         unit = "tasks"
@@ -104,6 +105,8 @@ def qc(run_id: str, slow_pct: float = 10.0) -> dict:
     slow = sum(r > factor * ref for r in rs)
     pct = 100.0 * slow / len(rs)
     what = f"{ref:.1f} s" if unit == "rounds" else "per-client p25 turnaround"
+    if unit == "tasks":   # which clients: one client alone points at placement, not the host
+        what += " (" + " ".join(f"c{c}:{n}" for c, n in by_client.items() if n) + ")"
     return {"slow_rounds": f"{slow}/{len(rs)}" + ("" if unit == "rounds" else " tasks"),
             "qc": (f"host-disturbed: {slow}/{len(rs)} {unit} > {factor}x {what}" if pct > slow_pct else "ok")}
 

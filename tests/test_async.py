@@ -291,3 +291,62 @@ class TestAsyncTCP(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestFedAT(unittest.IsolatedAsyncioTestCase):
+    def test_cross_tier_weights_and_tiers(self):
+        from fl.strategies.fedat import cross_tier_weights, make_tiers
+        self.assertEqual(cross_tier_weights([0, 0]), [])
+        self.assertEqual(cross_tier_weights([3, 1]), [0.25, 0.75])            # Eq. 5, mirrored counts
+        self.assertEqual(cross_tier_weights([5, 3, 2]), [0.2, 0.3, 0.5])
+        self.assertEqual(make_tiers({0: 1.0, 1: 4.0, 2: 2.0, 3: 9.0}, 2), [[0, 2], [1, 3]])
+        self.assertEqual(make_tiers({0: 1.0, 1: 4.0, 2: 2.0}, 2), [[0], [1, 2]])
+
+    async def test_profile_tier_and_weighted_global(self):
+        from fl.strategies.fedat import cross_tier_weights
+        c = acfg("fedat", n_min=4, n_tiers=2, lam=0.0)
+        srv = Server(c, build_strategy(c["strategy"]))
+        cl = [FakeClient(srv, i, 100 * (i + 1)) for i in range(4)]
+        for x in cl:
+            x.hello()
+        await flush()
+        w0 = srv.weights
+        # profiling: c0, c1 fast, c2, c3 slow (arrival order defines latency here)
+        for i in (0, 1, 2, 3):
+            cl[i].update(cl[i].tasks()[0], scaled(w0, 9.0))
+            await asyncio.sleep(0.02)
+        await flush()
+        st = srv.strategy
+        self.assertEqual(st.tiers, [[0, 1], [2, 3]])
+        self.assertEqual(srv.version, 0)                     # profiling updates are not applied
+        # fast tier finishes a round: counts [1, 0] -> weights [0, 1] -> global = w0 (slow tier model)
+        y0, y1 = scaled(w0, 2.0), scaled(w0, 4.0)
+        cl[0].update(cl[0].tasks()[1], y0)
+        cl[1].update(cl[1].tasks()[1], y1)
+        await flush()
+        self.assertEqual(srv.version, 1)
+        fast = weighted_average([(100.0, y0), (200.0, y1)])
+        for k in w0:
+            np.testing.assert_allclose(srv.weights[k], w0[k], rtol=1e-6)
+        # slow tier: counts [1, 1] -> weights [0.5, 0.5]
+        y2, y3 = scaled(w0, -1.0), scaled(w0, 3.0)
+        cl[2].update(cl[2].tasks()[1], y2)
+        cl[3].update(cl[3].tasks()[1], y3)
+        await flush()
+        self.assertEqual(srv.version, 2)
+        slow = weighted_average([(300.0, y2), (400.0, y3)])
+        for k in w0:
+            np.testing.assert_allclose(srv.weights[k], 0.5 * fast[k] + 0.5 * slow[k], rtol=1e-5, atol=1e-6)
+        # fast tier again (from the new global): counts [2, 1] -> weights [1/3, 2/3]
+        self.assertEqual(cl[0].tasks()[2]["version"], 1)     # fast round 2 started from version 1
+        y0b, y1b = scaled(w0, 1.0), scaled(w0, 1.0)
+        cl[0].update(cl[0].tasks()[2], y0b)
+        cl[1].update(cl[1].tasks()[2], y1b)
+        await flush()
+        self.assertEqual(st.counts, [2, 1])
+        fast2 = weighted_average([(100.0, y0b), (200.0, y1b)])
+        wts = cross_tier_weights([2, 1])
+        for k in w0:
+            np.testing.assert_allclose(srv.weights[k], wts[0] * fast2[k] + wts[1] * slow[k], rtol=1e-5, atol=1e-6)
+        self.assertEqual(srv.commit_rows[-1]["staleness"] if "staleness" in srv.commit_rows[-1] else None, None)
+        self.assertEqual(build_strategy({"name": "fedat"}).client_config(None, 0)["mu"], 0.4)

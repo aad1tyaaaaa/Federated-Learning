@@ -24,3 +24,15 @@ group = "check"
 "server.max_wall_s" = 90
 "server.time_budget_s" = 90
 "strategy.name" = "fedbuff"
+
+[[cells]]
+id = "fedat"
+config = "configs/p4/async.toml"
+seeds = [0]
+group = "check"
+[cells.set]
+"label" = "CHECK"
+"server.max_wall_s" = 120
+"server.time_budget_s" = 120
+"strategy.name" = "fedat"
+"strategy.n_tiers" = 2

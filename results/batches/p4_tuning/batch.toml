@@ -1,0 +1,58 @@
+# Phase 4 (4f) tuning, dev laptop, label TUNING, eval on val, seed 0, 600 s budget.
+# Scenario: stable links / severe system (1:2:4:8) / alpha 0.5, K = 25.
+#   FedAsync alpha in {0.6, 0.9} (the paper's values), polynomial p = 0.5, rho = 0.005 fixed.
+#   FedBuff  eta_g in {1.0, 0.5}, K_buf = 2.
+#   FedAvg (3x timeout) as reference only.
+#   sg docker -c 'python3 -m emu.batch configs/batches/p4_tuning.toml --accept-warnings'
+name = "p4_tuning"
+order_seed = 4
+
+[[cells]]
+id = "fedasync_a0.6"
+config = "configs/p4/async.toml"
+seeds = [0]
+group = "stable-severe-a0.5"
+[cells.set]
+"strategy.name" = "fedasync"
+"strategy.alpha" = 0.6
+"strategy.staleness_fn" = "polynomial"
+"strategy.p" = 0.5
+"strategy.rho" = 0.005
+
+[[cells]]
+id = "fedasync_a0.9"
+config = "configs/p4/async.toml"
+seeds = [0]
+group = "stable-severe-a0.5"
+[cells.set]
+"strategy.name" = "fedasync"
+"strategy.alpha" = 0.9
+"strategy.staleness_fn" = "polynomial"
+"strategy.p" = 0.5
+"strategy.rho" = 0.005
+
+[[cells]]
+id = "fedbuff_eta1.0"
+config = "configs/p4/async.toml"
+seeds = [0]
+group = "stable-severe-a0.5"
+[cells.set]
+"strategy.name" = "fedbuff"
+"strategy.buffer_size" = 2
+"strategy.server_lr" = 1.0
+
+[[cells]]
+id = "fedbuff_eta0.5"
+config = "configs/p4/async.toml"
+seeds = [0]
+group = "stable-severe-a0.5"
+[cells.set]
+"strategy.name" = "fedbuff"
+"strategy.buffer_size" = 2
+"strategy.server_lr" = 0.5
+
+[[cells]]
+id = "fedavg_ref"
+config = "configs/p4/sync.toml"
+seeds = [0]
+group = "stable-severe-a0.5"
