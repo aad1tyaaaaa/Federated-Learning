@@ -1,0 +1,4676 @@
+{
+ "seed": 0,
+ "duration_s": 3000.0,
+ "events": [
+  {
+   "t": 0.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 1905265540
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 4058189238
+   },
+   "id": 0
+  },
+  {
+   "t": 0.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 1976843849
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 386480194
+   },
+   "id": 1
+  },
+  {
+   "t": 0.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 537779576
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 790669040
+   },
+   "id": 2
+  },
+  {
+   "t": 0.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 2.0,
+    "seed": 1050765657
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 2.0,
+    "seed": 2889885767
+   },
+   "id": 3
+  },
+  {
+   "t": 10.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 793325557
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 1510548321
+   },
+   "id": 4
+  },
+  {
+   "t": 20.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 2780994182
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 540188466
+   },
+   "id": 5
+  },
+  {
+   "t": 50.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 3703086431
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 1463015419
+   },
+   "id": 6
+  },
+  {
+   "t": 70.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 3569411607
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 679033186
+   },
+   "id": 7
+  },
+  {
+   "t": 70.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 10.0,
+    "seed": 776794280
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 10.0,
+    "seed": 4244168272
+   },
+   "id": 8
+  },
+  {
+   "t": 80.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 4221162793
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 1983903526
+   },
+   "id": 9
+  },
+  {
+   "t": 80.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 1315726470
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 3268496941
+   },
+   "id": 10
+  },
+  {
+   "t": 90.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 2229803524
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 4027899932
+   },
+   "id": 11
+  },
+  {
+   "t": 110.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 3142340809
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 3257499635
+   },
+   "id": 12
+  },
+  {
+   "t": 130.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 439733925
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 4119686672
+   },
+   "id": 13
+  },
+  {
+   "t": 130.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 253184637
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 857166197
+   },
+   "id": 14
+  },
+  {
+   "t": 140.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 2.0,
+    "seed": 28261343
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 2.0,
+    "seed": 119373352
+   },
+   "id": 15
+  },
+  {
+   "t": 150.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 262505662
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 1110353756
+   },
+   "id": 16
+  },
+  {
+   "t": 150.0,
+   "cid": 1,
+   "kind": "pause",
+   "source": "explicit",
+   "duration_s": 30.0,
+   "id": 17
+  },
+  {
+   "t": 180.0,
+   "cid": 1,
+   "kind": "unpause",
+   "source": "explicit",
+   "id": 18
+  },
+  {
+   "t": 190.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 1236131881
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 195496082
+   },
+   "id": 19
+  },
+  {
+   "t": 200.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 2029388613
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 2196670968
+   },
+   "id": 20
+  },
+  {
+   "t": 240.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 49811608
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 1580634223
+   },
+   "id": 21
+  },
+  {
+   "t": 250.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 1735749663
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 1830645615
+   },
+   "id": 22
+  },
+  {
+   "t": 250.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 918585085
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 471141534
+   },
+   "id": 23
+  },
+  {
+   "t": 250.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 855406575
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 2521593859
+   },
+   "id": 24
+  },
+  {
+   "t": 260.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 429835847
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 2183633036
+   },
+   "id": 25
+  },
+  {
+   "t": 270.0,
+   "cid": 2,
+   "kind": "blackhole_on",
+   "source": "explicit",
+   "duration_s": 40.0,
+   "id": 26
+  },
+  {
+   "t": 290.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 1512378752
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 3523298960
+   },
+   "id": 27
+  },
+  {
+   "t": 300.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 222278912
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 4157107702
+   },
+   "id": 28
+  },
+  {
+   "t": 300.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 4122580636
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 938345653
+   },
+   "id": 29
+  },
+  {
+   "t": 310.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 3123097019
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 504307464
+   },
+   "id": 30
+  },
+  {
+   "t": 310.0,
+   "cid": 2,
+   "kind": "blackhole_off",
+   "source": "explicit",
+   "id": 31
+  },
+  {
+   "t": 330.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 10.0,
+    "seed": 274062370
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 10.0,
+    "seed": 3714499053
+   },
+   "id": 32
+  },
+  {
+   "t": 350.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 1923125002
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 32165671
+   },
+   "id": 33
+  },
+  {
+   "t": 420.0,
+   "cid": 3,
+   "kind": "pause",
+   "source": "explicit",
+   "duration_s": 30.0,
+   "id": 34
+  },
+  {
+   "t": 430.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 2687757253
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 72631591
+   },
+   "id": 35
+  },
+  {
+   "t": 440.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 2.0,
+    "seed": 696907039
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 2.0,
+    "seed": 2394032408
+   },
+   "id": 36
+  },
+  {
+   "t": 450.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 3458265105
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 3750698476
+   },
+   "id": 37
+  },
+  {
+   "t": 450.0,
+   "cid": 3,
+   "kind": "unpause",
+   "source": "explicit",
+   "id": 38
+  },
+  {
+   "t": 460.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 4153853070
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 2332719356
+   },
+   "id": 39
+  },
+  {
+   "t": 460.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 1795700053
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 4148083608
+   },
+   "id": 40
+  },
+  {
+   "t": 500.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 4272145467
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 2756339862
+   },
+   "id": 41
+  },
+  {
+   "t": 520.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 432091519
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 2499798909
+   },
+   "id": 42
+  },
+  {
+   "t": 540.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 4044479676
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 3378232899
+   },
+   "id": 43
+  },
+  {
+   "t": 540.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 4164174308
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 2405380279
+   },
+   "id": 44
+  },
+  {
+   "t": 550.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 1288689477
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 703048382
+   },
+   "id": 45
+  },
+  {
+   "t": 560.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 4045510806
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 4124341514
+   },
+   "id": 46
+  },
+  {
+   "t": 570.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 3132685618
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 3084941071
+   },
+   "id": 47
+  },
+  {
+   "t": 580.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 2931357769
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 1255258844
+   },
+   "id": 48
+  },
+  {
+   "t": 580.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 2771608332
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 2673078103
+   },
+   "id": 49
+  },
+  {
+   "t": 590.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 10.0,
+    "seed": 1309381738
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 10.0,
+    "seed": 3996191185
+   },
+   "id": 50
+  },
+  {
+   "t": 620.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 2113704627
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 1217917254
+   },
+   "id": 51
+  },
+  {
+   "t": 620.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 4196303727
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 1420163815
+   },
+   "id": 52
+  },
+  {
+   "t": 620.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 3728810256
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 884950640
+   },
+   "id": 53
+  },
+  {
+   "t": 630.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 122510547
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 1916399506
+   },
+   "id": 54
+  },
+  {
+   "t": 640.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 2130032062
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 2134711786
+   },
+   "id": 55
+  },
+  {
+   "t": 640.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 3168085029
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 62251007
+   },
+   "id": 56
+  },
+  {
+   "t": 640.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 2248491964
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 1993050070
+   },
+   "id": 57
+  },
+  {
+   "t": 660.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 2794736665
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 2206544023
+   },
+   "id": 58
+  },
+  {
+   "t": 680.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 1730656773
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 3726370034
+   },
+   "id": 59
+  },
+  {
+   "t": 680.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 2.0,
+    "seed": 2008719605
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 2.0,
+    "seed": 776588632
+   },
+   "id": 60
+  },
+  {
+   "t": 700.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 928332888
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 2303699954
+   },
+   "id": 61
+  },
+  {
+   "t": 700.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 10.0,
+    "seed": 4031231837
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 10.0,
+    "seed": 2263357232
+   },
+   "id": 62
+  },
+  {
+   "t": 730.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 367497597
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 2731971904
+   },
+   "id": 63
+  },
+  {
+   "t": 740.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 4037723438
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 273387869
+   },
+   "id": 64
+  },
+  {
+   "t": 740.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 1645892280
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 3301463975
+   },
+   "id": 65
+  },
+  {
+   "t": 760.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 1355618814
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 79407051
+   },
+   "id": 66
+  },
+  {
+   "t": 780.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 1296975786
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 3394203158
+   },
+   "id": 67
+  },
+  {
+   "t": 780.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 2.0,
+    "seed": 502701534
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 2.0,
+    "seed": 431642281
+   },
+   "id": 68
+  },
+  {
+   "t": 790.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 4171303171
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 433079657
+   },
+   "id": 69
+  },
+  {
+   "t": 820.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 22653563
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 1034513724
+   },
+   "id": 70
+  },
+  {
+   "t": 840.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 10.0,
+    "seed": 172507780
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 10.0,
+    "seed": 3355441638
+   },
+   "id": 71
+  },
+  {
+   "t": 850.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 2360180392
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 396842099
+   },
+   "id": 72
+  },
+  {
+   "t": 860.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 2.0,
+    "seed": 2511459812
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 2.0,
+    "seed": 971186625
+   },
+   "id": 73
+  },
+  {
+   "t": 870.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 10.0,
+    "seed": 2748339575
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 10.0,
+    "seed": 4201023771
+   },
+   "id": 74
+  },
+  {
+   "t": 900.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 2.0,
+    "seed": 243503480
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 2.0,
+    "seed": 2312890351
+   },
+   "id": 75
+  },
+  {
+   "t": 910.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 10.0,
+    "seed": 2668253186
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 10.0,
+    "seed": 2088469083
+   },
+   "id": 76
+  },
+  {
+   "t": 930.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 2283497709
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 528527762
+   },
+   "id": 77
+  },
+  {
+   "t": 930.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 2.0,
+    "seed": 1960427162
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 2.0,
+    "seed": 1269762564
+   },
+   "id": 78
+  },
+  {
+   "t": 940.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 1210516558
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 771120230
+   },
+   "id": 79
+  },
+  {
+   "t": 980.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 3513235238
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 3827044119
+   },
+   "id": 80
+  },
+  {
+   "t": 990.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 518871809
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 916195443
+   },
+   "id": 81
+  },
+  {
+   "t": 1040.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 285660915
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 1745492874
+   },
+   "id": 82
+  },
+  {
+   "t": 1040.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 4077981146
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 561689208
+   },
+   "id": 83
+  },
+  {
+   "t": 1070.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 3104722381
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 173087025
+   },
+   "id": 84
+  },
+  {
+   "t": 1080.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 1448101718
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 1051304037
+   },
+   "id": 85
+  },
+  {
+   "t": 1090.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 1930649862
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 2215414720
+   },
+   "id": 86
+  },
+  {
+   "t": 1100.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 898162013
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 1106459663
+   },
+   "id": 87
+  },
+  {
+   "t": 1120.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 1290442728
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 2098607078
+   },
+   "id": 88
+  },
+  {
+   "t": 1130.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 3209857689
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 1753005130
+   },
+   "id": 89
+  },
+  {
+   "t": 1140.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 2805916116
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 1555328688
+   },
+   "id": 90
+  },
+  {
+   "t": 1150.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 655855796
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 1368589606
+   },
+   "id": 91
+  },
+  {
+   "t": 1160.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 2681492366
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 3602409988
+   },
+   "id": 92
+  },
+  {
+   "t": 1170.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 10.0,
+    "seed": 2623229812
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 10.0,
+    "seed": 3799892551
+   },
+   "id": 93
+  },
+  {
+   "t": 1190.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 2044753527
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 2715264605
+   },
+   "id": 94
+  },
+  {
+   "t": 1190.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 2513533550
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 2470597884
+   },
+   "id": 95
+  },
+  {
+   "t": 1200.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 2317307840
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 4159575989
+   },
+   "id": 96
+  },
+  {
+   "t": 1200.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 2.0,
+    "seed": 3016051255
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 2.0,
+    "seed": 4081506213
+   },
+   "id": 97
+  },
+  {
+   "t": 1220.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 2950952574
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 2587517980
+   },
+   "id": 98
+  },
+  {
+   "t": 1220.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 10.0,
+    "seed": 3390398795
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 10.0,
+    "seed": 2725257026
+   },
+   "id": 99
+  },
+  {
+   "t": 1230.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 3656977141
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 589507113
+   },
+   "id": 100
+  },
+  {
+   "t": 1230.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 2.0,
+    "seed": 1723982471
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 2.0,
+    "seed": 267838815
+   },
+   "id": 101
+  },
+  {
+   "t": 1250.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 20435021
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 414833487
+   },
+   "id": 102
+  },
+  {
+   "t": 1260.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 3583661801
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 1179342108
+   },
+   "id": 103
+  },
+  {
+   "t": 1270.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 488358293
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 598087122
+   },
+   "id": 104
+  },
+  {
+   "t": 1270.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 2035793897
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 1555515728
+   },
+   "id": 105
+  },
+  {
+   "t": 1280.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 820392378
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 3044299335
+   },
+   "id": 106
+  },
+  {
+   "t": 1280.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 2958667219
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 636229625
+   },
+   "id": 107
+  },
+  {
+   "t": 1290.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 4168158057
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 3995027968
+   },
+   "id": 108
+  },
+  {
+   "t": 1300.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 4077319556
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 3309452895
+   },
+   "id": 109
+  },
+  {
+   "t": 1310.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 10.0,
+    "seed": 2316194239
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 10.0,
+    "seed": 904392696
+   },
+   "id": 110
+  },
+  {
+   "t": 1320.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 2.0,
+    "seed": 1287423097
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 2.0,
+    "seed": 3996237998
+   },
+   "id": 111
+  },
+  {
+   "t": 1330.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 2427501662
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 3407857992
+   },
+   "id": 112
+  },
+  {
+   "t": 1340.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 1997363938
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 2579176382
+   },
+   "id": 113
+  },
+  {
+   "t": 1350.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 3257623466
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 274980894
+   },
+   "id": 114
+  },
+  {
+   "t": 1370.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 10.0,
+    "seed": 1450459090
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 10.0,
+    "seed": 802695222
+   },
+   "id": 115
+  },
+  {
+   "t": 1390.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 4147432232
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 3006988042
+   },
+   "id": 116
+  },
+  {
+   "t": 1410.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 951541383
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 388951633
+   },
+   "id": 117
+  },
+  {
+   "t": 1420.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 3270500968
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 3671271214
+   },
+   "id": 118
+  },
+  {
+   "t": 1430.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 2.0,
+    "seed": 3047831538
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 2.0,
+    "seed": 4097393460
+   },
+   "id": 119
+  },
+  {
+   "t": 1440.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 10.0,
+    "seed": 3586531952
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 10.0,
+    "seed": 807778918
+   },
+   "id": 120
+  },
+  {
+   "t": 1450.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 2.0,
+    "seed": 1586834578
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 2.0,
+    "seed": 2888516935
+   },
+   "id": 121
+  },
+  {
+   "t": 1510.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 3066527
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 2760641534
+   },
+   "id": 122
+  },
+  {
+   "t": 1520.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 10.0,
+    "seed": 898021252
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 10.0,
+    "seed": 3119898082
+   },
+   "id": 123
+  },
+  {
+   "t": 1540.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 814475914
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 3820550553
+   },
+   "id": 124
+  },
+  {
+   "t": 1540.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 176359621
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 3186018275
+   },
+   "id": 125
+  },
+  {
+   "t": 1550.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 1640125055
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 3936960649
+   },
+   "id": 126
+  },
+  {
+   "t": 1580.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 2.0,
+    "seed": 2918749267
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 2.0,
+    "seed": 644889515
+   },
+   "id": 127
+  },
+  {
+   "t": 1590.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 621217686
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 243557942
+   },
+   "id": 128
+  },
+  {
+   "t": 1590.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 490898090
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 2553810136
+   },
+   "id": 129
+  },
+  {
+   "t": 1590.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 727553023
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 1711046784
+   },
+   "id": 130
+  },
+  {
+   "t": 1600.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 1409472700
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 1045337672
+   },
+   "id": 131
+  },
+  {
+   "t": 1610.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 10.0,
+    "seed": 3435401505
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 10.0,
+    "seed": 863597446
+   },
+   "id": 132
+  },
+  {
+   "t": 1620.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 507322439
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 3869586652
+   },
+   "id": 133
+  },
+  {
+   "t": 1620.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 2.0,
+    "seed": 3679206250
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 2.0,
+    "seed": 896467392
+   },
+   "id": 134
+  },
+  {
+   "t": 1640.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 10.0,
+    "seed": 2719931737
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 10.0,
+    "seed": 3432508836
+   },
+   "id": 135
+  },
+  {
+   "t": 1650.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 3596433421
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 2178608384
+   },
+   "id": 136
+  },
+  {
+   "t": 1660.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 1582404951
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 744489355
+   },
+   "id": 137
+  },
+  {
+   "t": 1680.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 4229198203
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 2803846601
+   },
+   "id": 138
+  },
+  {
+   "t": 1720.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 2842785581
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 2121851150
+   },
+   "id": 139
+  },
+  {
+   "t": 1730.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 3241257905
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 1199541094
+   },
+   "id": 140
+  },
+  {
+   "t": 1740.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 2.0,
+    "seed": 2480976061
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 2.0,
+    "seed": 1434023049
+   },
+   "id": 141
+  },
+  {
+   "t": 1750.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 4060945518
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 990595868
+   },
+   "id": 142
+  },
+  {
+   "t": 1770.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 4140683392
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 3129432666
+   },
+   "id": 143
+  },
+  {
+   "t": 1780.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 757477591
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 1321654972
+   },
+   "id": 144
+  },
+  {
+   "t": 1780.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 10.0,
+    "seed": 1126877520
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 10.0,
+    "seed": 1475643347
+   },
+   "id": 145
+  },
+  {
+   "t": 1790.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 3592998729
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 1534227982
+   },
+   "id": 146
+  },
+  {
+   "t": 1790.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 3485792172
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 4007517495
+   },
+   "id": 147
+  },
+  {
+   "t": 1800.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 2498471240
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 931434283
+   },
+   "id": 148
+  },
+  {
+   "t": 1810.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 1465609988
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 3397249836
+   },
+   "id": 149
+  },
+  {
+   "t": 1840.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 3072521314
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 3260668264
+   },
+   "id": 150
+  },
+  {
+   "t": 1840.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 3734004762
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 207475182
+   },
+   "id": 151
+  },
+  {
+   "t": 1860.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 4066653713
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 1268266364
+   },
+   "id": 152
+  },
+  {
+   "t": 1870.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 3479460557
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 2910907880
+   },
+   "id": 153
+  },
+  {
+   "t": 1890.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 3283337335
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 1281912838
+   },
+   "id": 154
+  },
+  {
+   "t": 1900.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 4206085730
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 1357028639
+   },
+   "id": 155
+  },
+  {
+   "t": 1920.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 847038971
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 2078071624
+   },
+   "id": 156
+  },
+  {
+   "t": 1940.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 1801475744
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 218964139
+   },
+   "id": 157
+  },
+  {
+   "t": 1960.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 2.0,
+    "seed": 2011482625
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 2.0,
+    "seed": 3203729660
+   },
+   "id": 158
+  },
+  {
+   "t": 1970.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 3171520236
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 1852332934
+   },
+   "id": 159
+  },
+  {
+   "t": 1970.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 3028863988
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 895063614
+   },
+   "id": 160
+  },
+  {
+   "t": 1980.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 927002217
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 2108965225
+   },
+   "id": 161
+  },
+  {
+   "t": 1990.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 10.0,
+    "seed": 4263093454
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 10.0,
+    "seed": 2645691041
+   },
+   "id": 162
+  },
+  {
+   "t": 2000.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 3605873884
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 1374257813
+   },
+   "id": 163
+  },
+  {
+   "t": 2000.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 2.0,
+    "seed": 3609240144
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 2.0,
+    "seed": 2511917618
+   },
+   "id": 164
+  },
+  {
+   "t": 2010.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 2574803169
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 1217219378
+   },
+   "id": 165
+  },
+  {
+   "t": 2090.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 281585111
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 1974894135
+   },
+   "id": 166
+  },
+  {
+   "t": 2100.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 734266324
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 3715817250
+   },
+   "id": 167
+  },
+  {
+   "t": 2100.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 293658538
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 3789512955
+   },
+   "id": 168
+  },
+  {
+   "t": 2110.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 3739247861
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 1961675800
+   },
+   "id": 169
+  },
+  {
+   "t": 2150.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 10.0,
+    "seed": 3179938982
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 10.0,
+    "seed": 3326170341
+   },
+   "id": 170
+  },
+  {
+   "t": 2160.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 2464770093
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 3874785231
+   },
+   "id": 171
+  },
+  {
+   "t": 2170.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 570321536
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 922638726
+   },
+   "id": 172
+  },
+  {
+   "t": 2180.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 1893840350
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 994893950
+   },
+   "id": 173
+  },
+  {
+   "t": 2180.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 2.0,
+    "seed": 3880931948
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 2.0,
+    "seed": 2282571529
+   },
+   "id": 174
+  },
+  {
+   "t": 2200.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 2932320598
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 807661646
+   },
+   "id": 175
+  },
+  {
+   "t": 2210.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 10.0,
+    "seed": 290430208
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 10.0,
+    "seed": 157822847
+   },
+   "id": 176
+  },
+  {
+   "t": 2220.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 1964370628
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 199079725
+   },
+   "id": 177
+  },
+  {
+   "t": 2260.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 3027071306
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 100362149
+   },
+   "id": 178
+  },
+  {
+   "t": 2280.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 2.0,
+    "seed": 2751020569
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 2.0,
+    "seed": 3583275573
+   },
+   "id": 179
+  },
+  {
+   "t": 2290.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 3916209695
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 1938039236
+   },
+   "id": 180
+  },
+  {
+   "t": 2290.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 10.0,
+    "seed": 2787967410
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 10.0,
+    "seed": 1759707595
+   },
+   "id": 181
+  },
+  {
+   "t": 2300.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 3949577441
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 2324701518
+   },
+   "id": 182
+  },
+  {
+   "t": 2330.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 1283820092
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 3928552252
+   },
+   "id": 183
+  },
+  {
+   "t": 2360.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 4192207008
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 950637639
+   },
+   "id": 184
+  },
+  {
+   "t": 2420.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 1217910630
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 4019532960
+   },
+   "id": 185
+  },
+  {
+   "t": 2420.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 2.0,
+    "seed": 1001788391
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 2.0,
+    "seed": 4209145855
+   },
+   "id": 186
+  },
+  {
+   "t": 2430.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 3560659574
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 3383885554
+   },
+   "id": 187
+  },
+  {
+   "t": 2430.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 642392875
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 3819919738
+   },
+   "id": 188
+  },
+  {
+   "t": 2450.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 4011421064
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 1132636370
+   },
+   "id": 189
+  },
+  {
+   "t": 2460.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 3905452881
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 1523463878
+   },
+   "id": 190
+  },
+  {
+   "t": 2470.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 928342986
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 401067915
+   },
+   "id": 191
+  },
+  {
+   "t": 2470.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 10.0,
+    "seed": 2044976181
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 10.0,
+    "seed": 2995094246
+   },
+   "id": 192
+  },
+  {
+   "t": 2480.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 3647229975
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 4122353100
+   },
+   "id": 193
+  },
+  {
+   "t": 2500.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 1110532963
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 3401421605
+   },
+   "id": 194
+  },
+  {
+   "t": 2510.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 2255418647
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 1134108537
+   },
+   "id": 195
+  },
+  {
+   "t": 2520.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 2.0,
+    "seed": 3517737679
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 2.0,
+    "seed": 3082702355
+   },
+   "id": 196
+  },
+  {
+   "t": 2530.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 1721981426
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 366215642
+   },
+   "id": 197
+  },
+  {
+   "t": 2540.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 4121902183
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 3688428744
+   },
+   "id": 198
+  },
+  {
+   "t": 2540.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 10.0,
+    "seed": 517048896
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 10.0,
+    "seed": 4064594133
+   },
+   "id": 199
+  },
+  {
+   "t": 2560.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 401743560
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 1147987359
+   },
+   "id": 200
+  },
+  {
+   "t": 2560.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 950213943
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 3387019380
+   },
+   "id": 201
+  },
+  {
+   "t": 2560.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 2.0,
+    "seed": 1206121329
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 2.0,
+    "seed": 4081034592
+   },
+   "id": 202
+  },
+  {
+   "t": 2570.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 2262534194
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 3304645408
+   },
+   "id": 203
+  },
+  {
+   "t": 2580.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 2809441575
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 4009268051
+   },
+   "id": 204
+  },
+  {
+   "t": 2620.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 1338410946
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 1483320199
+   },
+   "id": 205
+  },
+  {
+   "t": 2620.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 539233901
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 2927318809
+   },
+   "id": 206
+  },
+  {
+   "t": 2650.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 1113576119
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 2324296230
+   },
+   "id": 207
+  },
+  {
+   "t": 2650.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 10.0,
+    "seed": 3789798663
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 10.0,
+    "seed": 118171081
+   },
+   "id": 208
+  },
+  {
+   "t": 2670.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 1618979744
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 1382984971
+   },
+   "id": 209
+  },
+  {
+   "t": 2700.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 2.0,
+    "seed": 2802307315
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 2.0,
+    "seed": 1685203470
+   },
+   "id": 210
+  },
+  {
+   "t": 2740.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 2456567810
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 530425018
+   },
+   "id": 211
+  },
+  {
+   "t": 2750.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 10.0,
+    "seed": 356261299
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 10.0,
+    "seed": 2586711877
+   },
+   "id": 212
+  },
+  {
+   "t": 2760.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 3507194874
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 199945276
+   },
+   "id": 213
+  },
+  {
+   "t": 2760.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 3129853117
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 988919663
+   },
+   "id": 214
+  },
+  {
+   "t": 2770.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 2.0,
+    "seed": 822231354
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 2.0,
+    "seed": 3171538890
+   },
+   "id": 215
+  },
+  {
+   "t": 2780.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 708898419
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 4045431749
+   },
+   "id": 216
+  },
+  {
+   "t": 2790.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 92789007
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 1483234336
+   },
+   "id": 217
+  },
+  {
+   "t": 2800.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 10.0,
+    "seed": 528455860
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 10.0,
+    "seed": 3196035813
+   },
+   "id": 218
+  },
+  {
+   "t": 2810.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 2120148835
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 1397269329
+   },
+   "id": 219
+  },
+  {
+   "t": 2830.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 3407481971
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 2247820501
+   },
+   "id": 220
+  },
+  {
+   "t": 2850.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 3100693161
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 775976083
+   },
+   "id": 221
+  },
+  {
+   "t": 2860.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 2426347768
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 10.0,
+    "seed": 127167996
+   },
+   "id": 222
+  },
+  {
+   "t": 2860.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 1690989775
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 162928927
+   },
+   "id": 223
+  },
+  {
+   "t": 2860.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 2.0,
+    "seed": 3777316190
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 2.0,
+    "seed": 3854012333
+   },
+   "id": 224
+  },
+  {
+   "t": 2870.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 2876700839
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 2.0,
+    "seed": 1856929543
+   },
+   "id": 225
+  },
+  {
+   "t": 2880.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 3682632786
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 2298363712
+   },
+   "id": 226
+  },
+  {
+   "t": 2890.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 10.0,
+    "seed": 1713184629
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 10.0,
+    "seed": 1292090519
+   },
+   "id": 227
+  },
+  {
+   "t": 2910.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 3396412503
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 2.0,
+    "seed": 2628449547
+   },
+   "id": 228
+  },
+  {
+   "t": 2910.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 2.0,
+    "seed": 2085268161
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 2.0,
+    "seed": 2074049741
+   },
+   "id": 229
+  },
+  {
+   "t": 2920.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 4556099
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 10.0,
+    "seed": 3971971120
+   },
+   "id": 230
+  },
+  {
+   "t": 2950.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 1005020850
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 10.0,
+    "seed": 1213979463
+   },
+   "id": 231
+  },
+  {
+   "t": 2980.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 1544858013
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 2.0,
+    "seed": 508505758
+   },
+   "id": 232
+  },
+  {
+   "t": 2980.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 10.0,
+    "seed": 1657077889
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 10.0,
+    "seed": 1420782855
+   },
+   "id": 233
+  }
+ ],
+ "ge_states": {
+  "0": {
+   "step_s": 10,
+   "states": "010001111110011111111111100000000000000000000000000011111111110100001100001100000000000000000111111000001111000010100001000000010011111111111000000000000011111000111111000010000011111100011111110001001000000000000000111111111111100001110000000110011111100011111111111111111111001001100011111000000000",
+   "bad_fraction": 0.46
+  },
+  "1": {
+   "step_s": 10,
+   "states": "000000010111111000011111010000100001111111111011110000110011110011000000000000000011111111111111110000001111100000000000000001000111111000011100000000000010000100000000000000011001111100000100000000000000000000100000001111000011110000000000000000000011111100000011100000000011000000000111000000011100",
+   "bad_fraction": 0.343
+  },
+  "2": {
+   "step_s": 10,
+   "states": "000000001111100000001111100001000000000000011100000000100100001100000000010000100000011111111100000000000001110000001110001000010000010000000000000000011111111000000100000000000001011111000000111110000000000001000000011100000000000000000000001000110001110001000011111000000000000000000010000011111111",
+   "bad_fraction": 0.277
+  },
+  "3": {
+   "step_s": 10,
+   "states": "000000011111110000000000000000000111111111110000000000000001111111110011111111000000110111011000000000000000000000000111001000000001000001111110100000001111110001001111111111000011111111111111111100010000000000000001110001111111011111111111110000011111001100000000011111000001100011111100011000000011",
+   "bad_fraction": 0.457
+  }
+ },
+ "sha256": "73e0f8ca1210bff7",
+ "config": {
+  "gilbert_elliott": [
+   {
+    "step_s": 10,
+    "p_gb": 0.15,
+    "p_bg": 0.25,
+    "good": {
+     "loss_pct": 2.0
+    },
+    "bad": {
+     "rate_factor": 0.2,
+     "loss_pct": 10.0
+    },
+    "cids": [
+     0,
+     1,
+     2,
+     3
+    ]
+   }
+  ],
+  "events": [
+   {
+    "t": 150,
+    "cid": 1,
+    "action": "sleep",
+    "duration_s": 30
+   },
+   {
+    "t": 270,
+    "cid": 2,
+    "action": "blackhole",
+    "duration_s": 40
+   },
+   {
+    "t": 420,
+    "cid": 3,
+    "action": "sleep",
+    "duration_s": 30
+   }
+  ]
+ }
+}

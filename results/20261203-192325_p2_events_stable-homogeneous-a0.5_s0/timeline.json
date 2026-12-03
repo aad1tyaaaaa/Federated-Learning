@@ -1,0 +1,131 @@
+{
+ "seed": 0,
+ "duration_s": 900.0,
+ "events": [
+  {
+   "t": 20.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "explicit",
+   "up": {
+    "delay_ms": 30,
+    "rate_mbit": 20
+   },
+   "down": {
+    "delay_ms": 30,
+    "rate_mbit": 20
+   },
+   "id": 0
+  },
+  {
+   "t": 25.0,
+   "cid": 1,
+   "kind": "pause",
+   "source": "explicit",
+   "duration_s": 30.0,
+   "id": 1
+  },
+  {
+   "t": 30.0,
+   "cid": 2,
+   "kind": "blackhole_on",
+   "source": "explicit",
+   "duration_s": 30.0,
+   "id": 2
+  },
+  {
+   "t": 35.0,
+   "cid": 3,
+   "kind": "kill",
+   "source": "explicit",
+   "duration_s": 10.0,
+   "id": 3
+  },
+  {
+   "t": 45.0,
+   "cid": 3,
+   "kind": "start",
+   "source": "explicit",
+   "id": 4
+  },
+  {
+   "t": 55.0,
+   "cid": 1,
+   "kind": "unpause",
+   "source": "explicit",
+   "id": 5
+  },
+  {
+   "t": 60.0,
+   "cid": 2,
+   "kind": "blackhole_off",
+   "source": "explicit",
+   "id": 6
+  },
+  {
+   "t": 70.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "explicit",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 100
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 100
+   },
+   "id": 7
+  }
+ ],
+ "ge_states": {},
+ "sha256": "68627659e688533b",
+ "config": {
+  "events": [
+   {
+    "t": 20,
+    "cid": 0,
+    "action": "link",
+    "up": {
+     "delay_ms": 30,
+     "rate_mbit": 20
+    },
+    "down": {
+     "delay_ms": 30,
+     "rate_mbit": 20
+    }
+   },
+   {
+    "t": 25,
+    "cid": 1,
+    "action": "sleep",
+    "duration_s": 30
+   },
+   {
+    "t": 30,
+    "cid": 2,
+    "action": "blackhole",
+    "duration_s": 30
+   },
+   {
+    "t": 35,
+    "cid": 3,
+    "action": "crash",
+    "down_s": 10
+   },
+   {
+    "t": 70,
+    "cid": 0,
+    "action": "link",
+    "up": {
+     "delay_ms": 5,
+     "rate_mbit": 100
+    },
+    "down": {
+     "delay_ms": 5,
+     "rate_mbit": 100
+    }
+   }
+  ]
+ }
+}

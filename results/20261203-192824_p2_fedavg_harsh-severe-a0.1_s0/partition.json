@@ -1,0 +1,97 @@
+{
+ "dataset": "fashion-mnist",
+ "n_clients": 4,
+ "alpha": 0.1,
+ "seed": 0,
+ "data_seed": 0,
+ "val": {
+  "path": "splits/fmnist_val5000_s0.npz",
+  "n": 5000,
+  "split_seed": 0,
+  "label_counts": [
+   500,
+   500,
+   500,
+   500,
+   500,
+   500,
+   500,
+   500,
+   500,
+   500
+  ],
+  "indices_sha256": "5be0cf30527254f0"
+ },
+ "n_train_pool": 55000,
+ "method": "Dirichlet per class (Hsu et al. 2019)",
+ "clients": [
+  {
+   "client": 0,
+   "n_samples": 13824,
+   "label_counts": [
+    0,
+    2861,
+    0,
+    36,
+    5490,
+    2558,
+    295,
+    2355,
+    202,
+    27
+   ],
+   "indices_sha256": "b84f8ff2f1c9b3ad"
+  },
+  {
+   "client": 1,
+   "n_samples": 6730,
+   "label_counts": [
+    337,
+    0,
+    0,
+    2319,
+    0,
+    0,
+    0,
+    0,
+    4052,
+    22
+   ],
+   "indices_sha256": "a31daa7922c46a7b"
+  },
+  {
+   "client": 2,
+   "n_samples": 18806,
+   "label_counts": [
+    40,
+    2638,
+    1357,
+    6,
+    9,
+    0,
+    5202,
+    3144,
+    1245,
+    5165
+   ],
+   "indices_sha256": "8ba2f1c34f4b6649"
+  },
+  {
+   "client": 3,
+   "n_samples": 15640,
+   "label_counts": [
+    5123,
+    1,
+    4143,
+    3139,
+    1,
+    2942,
+    3,
+    1,
+    1,
+    286
+   ],
+   "indices_sha256": "0a76eecec02b430d"
+  }
+ ]
+}

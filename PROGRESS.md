@@ -222,7 +222,7 @@ presets (2d), tests (2e), two smoke runs (2f) and a run-length model (2g, propos
 
 **Commands**
 ```bash
-docker run --rm -v "$PWD:/app" -w /app fl6g-torch:p1 python -m unittest discover -s tests -t .
+docker run --rm -v "$PWD:/app" -w /app fl6g-torch:p1 python -m unittest discover -s tests -t .   # 55 OK
 python3 -m emu.calibrate --accept-warnings            # ~25 min on the dev laptop
 python3 -m emu.orchestrator configs/phase2_events_check.toml --accept-warnings
 python3 -m emu.orchestrator configs/phase2_stable_mild_a0.5.toml --accept-warnings
@@ -271,7 +271,38 @@ commit `d06eb1b`, clean; 20 rounds, K = 50, round timeout auto 86.1 s)
   homogeneous events check (no throttling) matched calibration. See open question 1.
 - Peak memory: clients 313–324 MB, server 528 MB. Traffic 532 MB each way. 80/80 accepted.
 
-**2f run 2: FedAvg, harsh / severe / α 0.1** — HARSH_RERUN_TBD
+**2f run 2: FedAvg, harsh / severe / α 0.1** (`results/20261203-192824_p2_fedavg_harsh-severe-a0.1_s0`,
+commit `7d28e1a`, clean, with the tc sidecar; 12 rounds, K = 50, round timeout auto 122.8 s
+= 3 × predicted healthy 40.9 s)
+- Accuracy (val) vs wall clock: v2 0.428 @246 s, v4 0.477 @461 s, v6 0.492 @706 s,
+  v8 0.517 @952 s, v10 0.536 @1198 s, **v12 0.554 @1443 s** (run 1447 s).
+- Almost every round ran to the timeout (median 122.8 s, min 92.0 s); aggregation 0.03 s.
+- Timing medians (s), accepted tasks:
+
+  | client | tasks | download | compute | upload | turnaround | idle wait |
+  |---|---|---|---|---|---|---|
+  | c0 (1×, 5 ms/100 Mbit) | 12 | 6.49 | 3.06 | 5.26 | 16.17 | 105.40 |
+  | c1 (2×, 10 ms/50 Mbit) | 11 | 32.01 | 13.43 | 10.41 | 49.54 | 73.79 |
+  | c2 (4×, 20 ms/20 Mbit) | 11 | 18.57 | 29.00 | 19.25 | 69.68 | 53.40 |
+  | c3 (8×, 40 ms/10 Mbit) | 0 | (27–103) | (52–97) | (33–84) | — | — |
+
+  **c3 never contributed**: 11 tasks expired and its 10 updates that did arrive were rejected
+  `late` (ranges above are from those). Download + compute + upload took 127–227 s against a 123 s
+  timeout. Downloads are slow even on the fast links because 10 % loss in the GE-bad state
+  caps TCP (Mathis) and slow start restarts after idle. GE-bad time fraction over the run:
+  c0 0.41, c1 0.46, c2 0.26, c3 0.37.
+- In-run slowdown c1 4.38 / c2 9.47 (target 2 / 4; c0 61 ms/step vs 73 calibrated; c3 in-run
+  1.04–1.94 s/step vs 0.58 calibrated). Same power-saver effect as run 1, stronger at low quotas.
+- **Timeline: 234 planned, 121 applied, 113 skipped (after the run ended; the timeline is
+  expanded to the 3000 s horizon), 0 failed, 0 late, 0 readback mismatches; lag median
+  0.32 s, max 0.42 s.** Outages: c1 pause @150 (lag 0.42) / unpause @180 (0.10), c2
+  blackhole @270 (0.31) / off @310 (0.33), c3 pause @420 (0.11) / unpause @450 (0.42). All
+  three led to an hb_timeout leave and a rejoin (counters: joins 7, leaves 7, rejoins 3,
+  cancelled 3). Plot (`plot.png`) shades outages and GE-bad periods.
+- Counters: dispatched 48, accepted 34, expired 11, rejected_late 11, commits 12. Traffic
+  320 MB sent / 300 MB received. Peak memory: clients 299–343 MB, server 506 MB.
+- The first harsh run (before the sidecar, same config, commit `d06eb1b`) gave the same
+  accuracy trajectory (val 0.554 at v12, 1452 s) but 32 late events (max lag 3.83 s).
 
 **2g: run length (proposal only; nothing changed)**
 `emu/runlength.py`: per round and client k,
@@ -347,7 +378,7 @@ Severe is compute-bound (c3: 36.8 s compute + 2 × 5.9 s transfer). Options to s
    cycle that mimics a round (busy K steps, then idle), or correct quotas online from the
    measured compute times of the first rounds?
 2. Under harsh links, the auto timeout is 3× the *healthy* round, so the slowest client on a
-   GE-bad link rarely makes it (run 1 of harsh: c3 never contributed). Intended for the
+   GE-bad link rarely makes it (both harsh runs: c3 never contributed, 0 of 12 rounds). Intended for the
    FedAvg baseline, or should the timeout use the harsh preset's mean goodput?
 3. Harsh preset severity: 10 % loss in the bad state caps TCP at ~1 Mbit/s at 80 ms RTT.
    Keep, or soften to e.g. 5 %?
