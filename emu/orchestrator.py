@@ -50,6 +50,12 @@ class OrchestratorError(Exception):
     pass
 
 
+# Asynchronous methods (no rounds): eval every >= 10 s of wall clock by default (planner,
+# Phase 4), so methods are compared at matched wall-clock times. Kept as names here so the
+# orchestrator does not import the engine (host needs only Python 3).
+ASYNC_METHODS = {"fedasync", "fedbuff", "fedat"}
+
+
 def sh(cmd: list[str], check=True, timeout=None) -> subprocess.CompletedProcess:
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
     if check and r.returncode != 0:
@@ -265,7 +271,8 @@ class Run:
                 "start_file": "/out/control/start", "max_wall_s": s.get("max_wall_s", 3600),
                 "out_dir": "/out", "strategy": strat, "eval_set": eval_set,
                 "eval_every_versions": s.get("eval_every_versions", 1),
-                "eval_min_interval_s": s.get("eval_min_interval_s", 0),
+                "eval_min_interval_s": s.get("eval_min_interval_s",
+                                             10 if strat.get("name") in ASYNC_METHODS else 0),
                 "hb_interval_s": s.get("hb_interval_s", 2.0), "hb_timeout_s": s.get("hb_timeout_s", 20.0),
                 "time_budget_s": s.get("time_budget_s", s.get("max_wall_s", 3600)),
                 "target_accuracy": s.get("target_accuracy"),

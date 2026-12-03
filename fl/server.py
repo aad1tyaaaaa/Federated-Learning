@@ -20,7 +20,13 @@ Server config keys (besides seed/model/strategy/out_dir):
   eval_every_versions    evaluate every N-th version (default 1)
   eval_min_interval_s    and at most once per this many seconds of wall clock (default 0)
                          Versions skipped by either rule are logged (eval_skipped), and
-                         the final model is always evaluated.
+                         the final model is always evaluated. With an interval, a version
+                         skipped because it came too soon is evaluated (if it is still the
+                         newest) when the interval has passed, so with asynchronous
+                         methods (a commit every few seconds) every run is evaluated about
+                         every interval seconds of wall clock and accuracy-vs-time curves
+                         of different methods are sampled at matched times (planner,
+                         Phase 4; the orchestrator's default is 10 s for async methods).
   eval_set               "val" (held-out part of the train set, for tuning) or "test"
   hb_interval_s          send a HEARTBEAT when nothing was sent for this long (default 2)
   hb_timeout_s           drop a connection when nothing arrived for this long (default 20,
@@ -103,6 +109,8 @@ class Server:
         self.eval_every = max(int(cfg.get("eval_every_versions", 1)), 1)
         self.eval_min_interval = float(cfg.get("eval_min_interval_s", 0.0))
         self._last_eval_t: Optional[float] = None
+        self._deferred_eval = False
+        self.staleness_rows: list[tuple[int, int]] = []   # (cid, staleness) of accepted updates
         self._evaluated: set[int] = set()
         self._last_commit = (0, None, 0.0)  # version, round, t
         self.eval_rows: list[dict] = []
@@ -183,7 +191,19 @@ class Server:
         else:
             self.counters["eval_skipped"] += 1
             self.log("eval_skipped", version=self.version)
+            if (self.eval_min_interval > 0 and not self._deferred_eval and self._last_eval_t is not None
+                    and self.version % self.eval_every == 0):
+                self._deferred_eval = True
+                self.call_later(max(self._last_eval_t + self.eval_min_interval - t, 0.0), self._eval_deferred)
         return self.version
+
+    def _eval_deferred(self) -> None:
+        """Interval passed after a skipped commit: evaluate the newest version (at its commit time)."""
+        self._deferred_eval = False
+        v, r, t = self._last_commit
+        if v not in self._evaluated and self.stop_reason is None:
+            self.log("eval_deferred", version=v)
+            self._schedule_eval(v, r, t, self.weights)
 
     def stop(self, reason: str) -> None:
         if self.stop_reason is not None:
@@ -319,6 +339,7 @@ class Server:
         task.state = "done"
         self.counters["accepted"] += 1
         self.accepted_by_client[cid] += 1
+        self.staleness_rows.append((cid, self.version - task.base_version))
         if timing:
             self.timing_rows.append({"cid": cid, "task": task.task_id, "round": task.round,
                                      "t_dispatch": task.sent_at, "t_recv": now,
@@ -419,6 +440,9 @@ class Server:
                                "final_accuracy": accs[-1] if accs else None,
                                "time_to_target": metrics.time_to_target(rows, self.cfg.get("target_accuracy")),
                                "accepted_by_client": {str(c): n for c, n in sorted(self.accepted_by_client.items())},
+                               "rejected_by_reason": {k[len("rejected_"):]: v for k, v in sorted(self.counters.items())
+                                                      if k.startswith("rejected_")},
+                               "staleness": metrics.staleness_stats(self.staleness_rows),
                                "achieved_slowdown": metrics.achieved_slowdown(
                                    self.timing_rows, self.cfg.get("target_slowdown"))},
                    "final_accuracy": accs[-1] if accs else None,

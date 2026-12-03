@@ -15,7 +15,9 @@ Placement rules:
   * Each client gets one logical CPU on its own physical core. If there are more cores than
     clients, the first core (and its siblings) goes to the server and the OS.
   * The server gets every logical CPU outside the clients' physical cores. Only if there
-    are none does it fall back to the clients' SMT siblings.
+    are none does it fall back to the clients' SMT siblings. The tc sidecars use the
+    server's cpuset. Every client whose physical core is shared with the server/sidecars is
+    listed (`clients_sharing_server_core`) and warned about.
 """
 import argparse, glob, json, os, platform, re, shutil, socket, subprocess, sys
 
@@ -97,8 +99,6 @@ def placement(topo, n_clients=4):
         client_cores = pool[1 : n_clients + 1]  # leave the first core to server + OS
     elif len(pool) == n_clients:
         client_cores = pool
-        warnings.append("exactly as many physical cores as clients: server and OS share "
-                        "client cores' SMT siblings (or the clients' cores, if no SMT)")
     else:
         client_cores = [pool[i % len(pool)] for i in range(n_clients)]
         warnings.append(f"only {len(pool)} usable physical cores for {n_clients} clients: "
@@ -106,13 +106,25 @@ def placement(topo, n_clients=4):
     clients = [[c["cpus"][0]] for c in client_cores]
     client_core_cpus = {x for c in client_cores for x in c["cpus"]}
     used = {c[0] for c in clients}
-    # Server avoids the clients' physical cores entirely when possible, else uses their siblings.
+    # Server (+ its eval thread + the per-client tc sidecars, which run on the server's
+    # cpuset) avoids the clients' physical cores entirely when possible, else uses their
+    # SMT siblings, else everything.
     server = ([c for c in topo["online"] if c not in client_core_cpus]
               or [c for c in topo["online"] if c not in used] or topo["online"])
+    # Planner (Phase 4): report every client whose physical core is shared with the
+    # server/sidecars (SMT sibling or same CPU), and warn, so a slower in-run client can be
+    # traced to placement. Zero when the host has > n_clients usable physical cores.
+    server_set = set(server)
+    shared = [i for i, c in enumerate(client_cores) if server_set & set(c["cpus"])]
+    if shared:
+        warnings.append("server and tc sidecars share a physical core (SMT sibling or same CPU) "
+                        f"with client(s) {shared}: those clients can run slower than calibrated; "
+                        f"needs > {n_clients} usable physical cores to avoid")
     return {"n_clients": n_clients,
             "clients_cpuset": [fmt_list(c) for c in clients],
             "server_cpuset": fmt_list(server),
             "bench_cpuset": fmt_list(clients[0]),
+            "clients_sharing_server_core": shared,
             "warnings": warnings}
 
 

@@ -12,6 +12,9 @@
                      accepted tasks), and that divided by the median of the clients whose
                      target slowdown is 1 (or by the fastest client). A measured covariate:
                      quotas stay fixed from calibration (planner decision, Phase 3).
+  staleness          of accepted updates: global version at acceptance minus the task's base
+                     version (0 for every update of a synchronous method). mean / p50 / p95 /
+                     max overall and per client (Phase 4).
 """
 from __future__ import annotations
 
@@ -60,3 +63,27 @@ def achieved_slowdown(timing_rows: list[dict], target: Optional[dict] = None) ->
     ref = statistics.median(ones) if ones else min(ms.values())
     return {str(c): {"step_ms": round(ms[c], 2), "achieved": round(ms[c] / ref, 3),
                      "target": target.get(c), "n_tasks": len(per[c])} for c in sorted(ms)}
+
+
+def _pct(sorted_vals: list, q: float):
+    """Nearest-rank percentile (q in [0, 100]) of an ascending list."""
+    if not sorted_vals:
+        return None
+    i = max(int(-(-q * len(sorted_vals) // 100)) - 1, 0)
+    return sorted_vals[min(i, len(sorted_vals) - 1)]
+
+
+def _stats(vals: list) -> dict:
+    v = sorted(vals)
+    if not v:
+        return {"n": 0}
+    return {"n": len(v), "mean": round(sum(v) / len(v), 3), "p50": _pct(v, 50), "p95": _pct(v, 95),
+            "max": v[-1]}
+
+
+def staleness_stats(rows: list[tuple[int, int]]) -> dict:
+    per: dict = {}
+    for cid, s in rows:
+        per.setdefault(int(cid), []).append(int(s))
+    return {**_stats([int(s) for _, s in rows]),
+            "per_client": {str(c): _stats(v) for c, v in sorted(per.items())}}

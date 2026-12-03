@@ -60,26 +60,45 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FIELDS = ["cell", "group", "seed", "attempt", "status", "run_id", "label", "strategy", "eval_set",
           "final_val_acc", "final_test_acc", "acc_time_area", "time_budget_s", "time_to_target_s",
           "wall_s", "stop_reason", "versions", "accepted", "bytes_down_mb", "bytes_up_mb",
-          "extra_down_mb", "extra_up_mb", "host_cpu_other", "slow_rounds", "qc", "started", "finished", "error"]
+          "extra_down_mb", "extra_up_mb", "accepted_by_client", "staleness_mean", "staleness_p95",
+          "staleness_max", "host_cpu_other", "slow_rounds", "qc", "started", "finished", "error"]
 SLOW_FACTOR = 1.07
 
 
 def qc(run_id: str, slow_pct: float = 10.0) -> dict:
-    """Slow-round check from events.jsonl commits (see module doc)."""
+    """Slow-round check from events.jsonl (see module doc). Synchronous methods: commit
+    round_s. Asynchronous methods have no rounds: each accepted update's turnaround (task
+    dispatch -> update received, the per-client analogue of a round) divided by that
+    client's own p25 turnaround, pooled over clients (Phase 4)."""
     p = os.path.join(REPO, "results", run_id, "events.jsonl")
     try:
         with open(p) as f:
-            rs = [json.loads(l).get("round_s") for l in f if '"ev": "commit"' in l]
+            evs = [json.loads(l) for l in f if '"ev": "commit"' in l or '"ev": "update_accepted"' in l]
     except OSError:
         return {}
+    rs = [e.get("round_s") for e in evs if e["ev"] == "commit"]
     rs = [r for r in rs[1:] if r]  # the first round includes start-up
+    unit = "rounds"
     if len(rs) < 5:
-        return {}
+        per: dict = {}
+        for e in evs:
+            if e["ev"] == "update_accepted" and e.get("turnaround_s"):
+                per.setdefault(e["cid"], []).append(float(e["turnaround_s"]))
+        rs = []
+        for v in per.values():
+            v = v[1:]  # first task includes start-up
+            if len(v) >= 4:
+                ref_c = sorted(v)[len(v) // 4]
+                rs += [x / ref_c for x in v]
+        if len(rs) < 5:
+            return {}
+        unit = "tasks"
     ref = sorted(rs)[len(rs) // 4]
     slow = sum(r > SLOW_FACTOR * ref for r in rs)
     pct = 100.0 * slow / len(rs)
-    return {"slow_rounds": f"{slow}/{len(rs)}",
-            "qc": (f"host-disturbed: {slow}/{len(rs)} rounds > {SLOW_FACTOR}x {ref:.1f} s" if pct > slow_pct else "ok")}
+    what = f"{ref:.1f} s" if unit == "rounds" else "per-client p25 turnaround"
+    return {"slow_rounds": f"{slow}/{len(rs)}" + ("" if unit == "rounds" else " tasks"),
+            "qc": (f"host-disturbed: {slow}/{len(rs)} {unit} > {SLOW_FACTOR}x {what}" if pct > slow_pct else "ok")}
 
 
 def set_path(cfg: dict, dotted: str, value) -> None:
@@ -169,7 +188,11 @@ def summarize(run_id: str) -> dict:
             "bytes_down_mb": round(tr.get("bytes_down", s.get("bytes_sent", 0)) / 1e6, 1),
             "bytes_up_mb": round(tr.get("bytes_up", s.get("bytes_recv", 0)) / 1e6, 1),
             "extra_down_mb": round(tr.get("extra_down", 0) / 1e6, 1),
-            "extra_up_mb": round(tr.get("extra_up", 0) / 1e6, 1)}
+            "extra_up_mb": round(tr.get("extra_up", 0) / 1e6, 1),
+            "accepted_by_client": " ".join(f"c{c}:{n}" for c, n in (m.get("accepted_by_client") or {}).items()),
+            "staleness_mean": (m.get("staleness") or {}).get("mean", ""),
+            "staleness_p95": (m.get("staleness") or {}).get("p95", ""),
+            "staleness_max": (m.get("staleness") or {}).get("max", "")}
 
 
 def now() -> str:
@@ -224,13 +247,16 @@ def report(batch: dict, out_dir: str, rows: list[dict]) -> str:
         es = rs[0]["eval_set"]
         L += [f"## {g or 'all'}", "",
               f"| cell | seed | area | final {es} acc | time to target (s) | versions | accepted | "
+              "accepted per client | staleness mean/p95/max | "
               "MB down (extras) | MB up (extras) | wall s | QC | run |",
-              "|---|---|---|---|---|---|---|---|---|---|---|---|"]
+              "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
         for r in rs:
             acc = r["final_val_acc"] or r["final_test_acc"]
             area = f"{float(r['acc_time_area']):.4f}" if r["acc_time_area"] else ""
             L.append(f"| {r['cell']} | {r['seed']} | {area} | {float(acc):.4f} | {r['time_to_target_s']} | "
-                     f"{r['versions']} | {r['accepted']} | {r['bytes_down_mb']} ({r['extra_down_mb']}) | "
+                     f"{r['versions']} | {r['accepted']} | {r.get('accepted_by_client', '')} | "
+                     f"{r.get('staleness_mean', '')}/{r.get('staleness_p95', '')}/{r.get('staleness_max', '')} | "
+                     f"{r['bytes_down_mb']} ({r['extra_down_mb']}) | "
                      f"{r['bytes_up_mb']} ({r['extra_up_mb']}) | {r['wall_s']} | {r.get('qc', '')} | `{r['run_id']}` |")
         L.append("")
         png = f"plot_{g or 'all'}.png".replace(" ", "_")

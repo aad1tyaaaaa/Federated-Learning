@@ -67,6 +67,18 @@ def write(run: str) -> str:
               f"- traffic: down {tr.get('bytes_down', 0) / 1e6:.1f} MB (method extras "
               f"{tr.get('extra_down', 0) / 1e6:.1f}), up {tr.get('bytes_up', 0) / 1e6:.1f} MB "
               f"(extras {tr.get('extra_up', 0) / 1e6:.1f})"]
+        st = mt.get("staleness") or {}
+        if st.get("n"):
+            L.append(f"- staleness of accepted updates (versions): mean {st.get('mean')}, p50 {st.get('p50')}, "
+                     f"p95 {st.get('p95')}, max {st.get('max')}; per client: " + ", ".join(
+                         f"c{c} mean {v.get('mean')} / p95 {v.get('p95')} / max {v.get('max')} (n={v.get('n')})"
+                         for c, v in (st.get("per_client") or {}).items()))
+        if mt.get("rejected_by_reason"):
+            L.append(f"- rejected updates by reason: {mt['rejected_by_reason']}")
+        pl = m.get("placement") or {}
+        if pl.get("clients_sharing_server_core"):
+            L.append(f"- placement: clients {pl['clients_sharing_server_core']} share a physical core "
+                     "with the server / tc sidecars (SMT sibling)")
         sl = mt.get("achieved_slowdown") or {}
         if sl:
             L.append("- achieved slowdown (in-run ms/step; target): " + ", ".join(
