@@ -19,12 +19,19 @@ real TCP, per-container CPU/memory limits, and `tc netem`/`tbf` link shaping dri
 time-based scheduler. The FL engine is our own small asyncio + PyTorch implementation, so
 sync, async and semi-async strategies all run on the same server code.
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design and
-[docs/PHASE0_REPORT.md](docs/PHASE0_REPORT.md) for host/environment verification.
+The testbed is **host-agnostic**: development happens on a laptop, but the final
+experiments run on a different PC. CPU placement, quotas and memory limits are derived
+from the machine the experiments run on (`scripts/host_profile.py` + calibration), never
+hard-coded.
+
+- New machine: [docs/TARGET_HOST.md](docs/TARGET_HOST.md), then `bash scripts/phase0_all.sh`
+- Design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- Dev-laptop baseline: [docs/PHASE0_REPORT.md](docs/PHASE0_REPORT.md)
 
 ## Status
 
-- [x] Phase 0: repo bootstrap, host + Docker + netem + cgroup verification, CPU benchmark
+- [x] Phase 0 (dev laptop): repo bootstrap, Docker + netem + cgroup verification, CPU benchmark
+- [ ] Phase 0 (target machine): `bash scripts/phase0_all.sh` once the PC is available
 - [ ] Phase 1: FL engine + FedAvg on the emulated testbed
 - [ ] Phase 2+: methods per challenge, experiments, report
 

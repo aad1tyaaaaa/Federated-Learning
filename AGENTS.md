@@ -6,16 +6,37 @@ This file is the single source of rules for AI agents working in this repo.
 `CLAUDE.md`, then copy it over `AGENTS.md`. Rules from the old "Capstone" folder or its
 AGENTS.md do not apply.
 
-## Host
+## Hosts: dev machine ≠ target machine
 
-- Linux Mint 22.3 (Ubuntu 24.04 "noble" base), i5-8300H 4C/8T, 8 GB RAM. Often less than
-  2 GB is free, so be careful with memory: one PyTorch process at a time when benchmarking,
-  small models, no large datasets in RAM.
-- The repo lives on an **NTFS drive** (`/media/ved/Data/fl6g`, ntfs-3g/FUSE):
-  - `git config core.fileMode false` is set. Don't rely on chmod, +x or symlinks.
-  - Run scripts as `bash script.sh` / `python3 script.py`, never `./script`.
+**The final experiments and demo run on a different PC from the one we develop on.** Its
+specs are not known yet. Everything must be **host-agnostic**:
+
+- **Never hard-code** CPU numbers, core counts, cpusets, memory sizes or absolute timings.
+  Get them from `scripts/host_profile.py` (topology, SMT siblings, hybrid P/E cores, RAM,
+  cpufreq, Docker mode) and from per-host calibration.
+- Heterogeneity is specified as **relative client speeds** (e.g. 1 : 0.75 : 0.5 : 0.25),
+  not as fixed `--cpus` values. Quotas are calibrated on the host that runs the
+  experiment, and that host's calibration is saved with every run.
+- Numbers measured on the dev laptop are for development only. **Only results from the
+  target machine go into the report.** Anything a run result depends on (host profile,
+  calibration, power profile, CPU frequency) is recorded per run.
+- New target machine: follow `docs/TARGET_HOST.md`, then `bash scripts/phase0_all.sh`.
+  All required checks must pass before running experiments there.
+- Target requirements: Linux with native **Docker Engine** (not Docker Desktop), cgroup v2,
+  `sch_netem`/`sch_tbf` available, x86-64 or arm64. Minimum sizing is in `docs/TARGET_HOST.md`.
+
+**Dev laptop** (development only): Linux Mint 22.3 (noble), i5-8300H 4C/8T, 8 GB RAM with
+often less than 2 GB free, so be careful with memory there. The CPU runs in the power-saver
+profile, so dev benchmarks are not representative.
+
+**Working rules on any host:**
+- The repo may live on NTFS (it does on the dev laptop: `/media/ved/Data/fl6g`).
+  `core.fileMode false`; don't rely on chmod, +x or symlinks. Run scripts as
+  `bash x.sh` / `python3 x.py`, never `./x`.
 - Docker: rootful Docker Engine from Docker's official apt repo, with data-root at the
-  default `/var/lib/docker` on the ext4 root filesystem. Never move it to NTFS.
+  default `/var/lib/docker`. Never put it on NTFS.
+- Everything the experiments run lives in pinned Docker images, so the target machine
+  only needs Docker, Python 3 and git.
 - Never change host network interfaces outside containers, and make no permanent host
   config changes beyond installing Docker. The user runs sudo commands; agents print them
   and wait, and never type passwords.
@@ -38,7 +59,11 @@ AGENTS.md do not apply.
 
 - 1 server + 4 client Docker containers on one laptop, talking over **real TCP** on a
   user-defined bridge network.
-- System heterogeneity: per-container `--cpus`, `--cpuset-cpus` and `--memory`.
+- System heterogeneity: per-container `--cpus`, `--cpuset-cpus` and `--memory`
+  (`--memory-swap` always equal to `--memory`). Values come from the host profile and
+  calibration, never from constants in code.
+- One PyTorch thread per client (`torch.set_num_threads(1)`), each client pinned to its own
+  physical core when the host has enough cores.
 - Network: `tc netem` (delay/jitter/loss) and `tc tbf` (bandwidth) *inside* containers
   (`--cap-add NET_ADMIN`), so the host's interfaces are never touched.
 - Dynamics: a scheduler changes link conditions over time and uses
@@ -68,12 +93,14 @@ AGENTS.md do not apply.
 5. Plot accuracy against **wall-clock time**, not just rounds.
 6. **Paired seeds** across compared arms (same partition, init and schedule).
 7. Every run saves its full resolved config + `git rev-parse HEAD` (+ dirty flag) into its
-   results directory.
+   results directory, **plus the host profile and calibration it ran with**.
+8. Compared arms run on the **same host**, with the same power profile and the same calibration.
 
 ## Repo conventions
 
 - `data/`, `results/`, `*.pt` and virtualenvs are git-ignored. Commit summaries such as
-  `docs/PHASE0_REPORT.md`, not raw run output.
+  `docs/PHASE0_REPORT.md` and the per-host `results/phase0_<hostname>.json`
+  (`git add -f`), not raw run output.
 - `research/` holds the literature matrix, paper PDFs and host inventories (read-only reference).
 - `archive/old-capstone.zip` is a frozen backup of the previous workspace. Don't edit it.
 - Commit after each completed step.

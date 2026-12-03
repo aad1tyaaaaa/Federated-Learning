@@ -8,7 +8,7 @@ channels) with 2x2 max-pool, FC 512, softmax output (~1.66M params).
 
 Usage: python3 bench_cnn.py --data /data/fashion-mnist --threads 1 --seconds 25
 """
-import argparse, gzip, json, os, resource, statistics, time
+import argparse, gzip, json, os, resource, socket, statistics, threading, time
 
 import numpy as np
 import torch
@@ -31,6 +31,40 @@ def peak_rss_mb() -> float:
 def cg(name: str):
     try:
         with open(f"/sys/fs/cgroup/{name}") as f:
+            return f.read().strip()
+    except OSError:
+        return None
+
+
+class FreqSampler(threading.Thread):
+    """Samples scaling_cur_freq (MHz) of the CPUs this process may run on, every 0.5 s.
+
+    CPU frequency scaling changes how fast a CPU quota really is (see PHASE0_REPORT), so
+    every benchmark records the clock it actually ran at.
+    """
+
+    def __init__(self):
+        super().__init__(daemon=True)
+        self.cpus = sorted(os.sched_getaffinity(0))
+        self.samples, self.stop = [], threading.Event()
+
+    def run(self):
+        while not self.stop.wait(0.5):
+            for c in self.cpus:
+                v = cg_path(f"/sys/devices/system/cpu/cpu{c}/cpufreq/scaling_cur_freq")
+                if v:
+                    self.samples.append(int(v) / 1000)
+
+    def summary(self):
+        s = sorted(self.samples)
+        if not s:
+            return None
+        return {"cpus": self.cpus, "n": len(s), "min": s[0], "median": s[len(s) // 2], "max": s[-1]}
+
+
+def cg_path(path):
+    try:
+        with open(path) as f:
             return f.read().strip()
     except OSError:
         return None
@@ -104,6 +138,8 @@ def main():
     for _ in range(a.warmup):
         step()
     cpu_stat0 = cg("cpu.stat")
+    sampler = FreqSampler()
+    sampler.start()
     times = []
     t_start = time.perf_counter()
     while len(times) < a.max_steps and time.perf_counter() - t_start < a.seconds:
@@ -112,6 +148,7 @@ def main():
         times.append(time.perf_counter() - t0)
     wall = time.perf_counter() - t_start
     cpu_stat1 = cg("cpu.stat")
+    sampler.stop.set()
 
     # Server-side style evaluation on 2000 test images.
     model.eval()
@@ -134,7 +171,9 @@ def main():
     mean = statistics.fmean(times)
     out = {
         "label": a.label,
+        "host": os.environ.get("FL6G_HOST", socket.gethostname()),
         "torch": torch.__version__,
+        "cpu_mhz_during": sampler.summary(),
         "threads": a.threads,
         "batch": a.batch,
         "n_params": n_params,

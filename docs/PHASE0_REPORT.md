@@ -1,9 +1,16 @@
-# Phase 0: environment check
+# Phase 0: environment check (dev laptop baseline)
 
-Date: 2026-12-03. Machine-readable version: `results/phase0.json` (raw logs:
-`results/phase0_net.log`, `results/phase0_bench.log`, git-ignored).
-Scripts ran at commit `bb0afc4` with the Phase 0 scripts still uncommitted. They are
-committed together with this report.
+> **Scope:** these measurements come from the **dev laptop**, not the machine that will
+> run the final experiments. They show that the emulation approach works (Docker,
+> netem/tbf, cgroups), and they serve as a reference for sizing. **None of these numbers
+> go into the final report.** On the target machine, follow
+> [TARGET_HOST.md](TARGET_HOST.md) and run `bash scripts/phase0_all.sh`, which writes
+> `results/phase0_<hostname>.json` with pass/fail checks.
+
+Date: 2026-12-03. Detailed 25 s benchmark: `results/phase0_devlaptop_v1.json` (taken at
+commit `bb0afc4`, scripts uncommitted). Re-check with the portable pipeline (10 s
+benchmark, quotas 1.0/0.75/0.5/0.25): `results/phase0_ved-Predator-PH315-51.json`. All 11
+required checks passed.
 
 ## Summary
 
@@ -133,36 +140,42 @@ cpusets and set the thread count to the quota.
   Use `--memory 768m --memory-swap 768m` per client. Pre-sharding data into per-client
   `.npy` files in Phase 1 lowers the load-time peak.
 
-## 7. Recommendations
+## 7. Recommendations (apply to any host, the target machine included)
 
-1. **Pin the CPU frequency during experiments.** This is your call. Options, from least
-   to most invasive (none are permanent unless noted):
-   - `powerprofilesctl set performance` before a batch and `powerprofilesctl set power-saver`
-     after. This persists until changed and may enable turbo, which adds thermal variance.
-   - Fixed clock until reboot:
-     `echo 1 | sudo tee /sys/devices/system/cpu/intel_pstate/no_turbo` and
-     `echo 100 | sudo tee /sys/devices/system/cpu/intel_pstate/min_perf_pct` (all cores at 2.3 GHz).
-   - Then rerun `bash scripts/phase0_bench.sh` and calibrate quotas from **measured** speeds.
-   Record the profile and frequency in every run manifest.
-2. **Client placement:** one physical core per client (`--cpuset-cpus 0`…`3`),
-   `torch.set_num_threads(1)`. Server on CPUs 4–7 (hyperthread siblings; the server is mostly
-   idle except during aggregation/eval). Treat c0's 24 % slowdown when all four run as part
-   of the testbed's behaviour, and keep it identical across arms.
-3. **Provisional quotas for 4 heterogeneous clients** (to be recalibrated after step 1):
-   `--cpus 1.0 / 0.75 / 0.5 / 0.25` (nominal 4:3:2:1). Under the current power-saver
-   setting, the measured 1.0 / 0.5 / 0.25 speeds were 1 : 0.47 : 0.16 with all four running.
-   Consider `--cpu-period 10000` (10 ms) with a proportional `--cpu-quota` to replace
-   100 ms on/off bursts with smoother throttling. This is untested; check it in Phase 1.
-4. **Network budget:** one fp32 model is 6.65 MB, so each transfer takes ~5.3 s at
-   10 Mbit/s and ~53 s at 1 Mbit/s. Link schedules must fit this, which is the motivation
-   for the optional top-k/quantization arm.
-5. Always pass `--memory-swap` equal to `--memory`, and verify `cpu.max`, `memory.max` and
-   `cpuset.cpus.effective` at run start (the benchmark script already records them).
+What carries over from the dev laptop is **how** the measurements behave, not their values:
+
+1. **Control CPU frequency on whatever machine runs the experiments.** On this laptop, a
+   throttled core dropped from 2300 MHz to 800–900 MHz under power-saver, so a 0.5 quota
+   bought about a fifth of the throughput when running alone. The target machine probably
+   has its own power management. Fix it per batch ([TARGET_HOST.md §3](TARGET_HOST.md))
+   and record it. `bench_cnn.py` now samples the clock during every run, and
+   `phase0_collect.py` warns when it varies by more than 10 %.
+2. **Specify heterogeneity as relative speeds and calibrate quotas on the host.** A quota
+   is not a speed. Even within one run, nominal 1.0/0.75/0.5/0.25 measured
+   1 : 0.71 : 0.43 : 0.13 here. Calibrate with all clients running at once (Phase 1,
+   [ARCHITECTURE.md §3.1](ARCHITECTURE.md)).
+3. **Placement comes from the topology** (`scripts/host_profile.py --placement`): one
+   physical core per client and one PyTorch thread per client. The server goes on spare
+   cores if there are any, otherwise on SMT siblings. Never run unpinned with torch's
+   default thread count (575 ms vs 66 ms/step here). A target machine with 6+ physical
+   cores avoids this laptop's "server shares client cores" warning.
+4. **Network budget:** the model is 6.65 MB fp32 on every host, so a transfer takes ~5.3 s
+   at 10 Mbit/s and ~53 s at 1 Mbit/s. Link schedules (and the top-k/quantization arm)
+   are designed around transfer time. Netem/tbf behaved exactly as configured here, and
+   `phase0_all.sh` re-checks them on the target machine.
+5. **Memory:** about 0.55 GB peak per client process (torch import + data load). For
+   4 clients + server, plan for ~2.75 GB peak. The target machine should have ≥ 3.5 GB
+   available. Always pass `--memory-swap` equal to `--memory`.
+6. **Provisional quotas, dev laptop only:** `--cpus 1.0 / 0.75 / 0.5 / 0.25` on CPUs 0–3,
+   server on 4–7, for developing Phase 1. Final quotas come from calibration on the
+   target machine.
 
 ## 8. What failed / caveats
 
 - The quota → speed nonlinearity (§5c) was caused by host power management, not Docker.
-  Quotas are not recommended for final use until the frequency is fixed and the benchmark is rerun.
+  It may look different on the target machine, which is why quotas are calibrated per host.
+- Re-check run (10 s, portable pipeline): the laptop had ~3.0 GB available at the time,
+  so the memory check warned (252 MB headroom against an estimated 2.74 GB peak).
 - The `lsmod`-based module check in `phase0_net.sh` reported "not loaded" while
   `/proc/modules` showed them loaded. The check now reads `/proc/modules`.
 - Phase 0 benchmarks ran with the desktop session active (browser, IDE). Background load was not controlled.

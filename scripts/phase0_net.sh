@@ -48,8 +48,8 @@ docker exec $A iperf3 -c $BIP -t 10 -f m | grep -E 'sender|receiver'
 echo "### ifb availability inside container"
 docker exec $A ip link add ifb0 type ifb && echo "ifb: ok" && docker exec $A ip link del ifb0
 
-echo "### cgroups: --cpus 0.5 --memory 512m --cpuset-cpus 0,1"
-docker run -d --name $C --cpus 0.5 --memory 512m --cpuset-cpus 0,1 $IMG sleep 600 >/dev/null
+echo "### cgroups: --cpus 0.5 --memory 512m --memory-swap 512m --cpuset-cpus 0,1"
+docker run -d --name $C --cpus 0.5 --memory 512m --memory-swap 512m --cpuset-cpus 0,1 $IMG sleep 600 >/dev/null
 for f in cpu.max memory.max memory.swap.max cpuset.cpus.effective cgroup.controllers; do
   printf '%s = ' "$f"; docker exec $C cat /sys/fs/cgroup/$f
 done

@@ -5,9 +5,10 @@ Status: draft for Phase 1. Interfaces may change, but the rules in `CLAUDE.md` d
 ## 1. Overview
 
 ```
- host (laptop, rootful Docker, cgroup v2)
+ target host (any Linux PC, rootful Docker Engine, cgroup v2)
  ┌───────────────────────────────────────────────────────────────────────┐
  │  orchestrator (host python)                                           │
+ │   ├─ host profile + calibration → cpusets, quotas, memory limits      │
  │   ├─ launches containers with per-client --cpus/--cpuset/--memory     │
  │   ├─ link scheduler: docker exec <c> tc qdisc replace ... (timeline)  │
  │   ├─ dropout scheduler: docker pause/unpause/kill (timeline)          │
@@ -99,9 +100,42 @@ we document the choice in `docs/methods/<method>.md`.
 **Timeline file** (YAML): a list of `(t_seconds, target, action, params)` entries, fixed in
 wall-clock time from run start. The same file is used for every arm in a comparison.
 
+### 3.1 Host abstraction and calibration (the target machine is not the dev laptop)
+
+Experiment configs never contain raw hardware values. The resolution chain is:
+
+```
+experiment.yaml                host_profile.py              calibration_<host>.json
+  clients:                       topology, SMT siblings,      per client: --cpus that gives
+    - speed: 1.0                 hybrid P/E cores, RAM,       the requested relative speed,
+    - speed: 0.75       ──▶      cpufreq/power profile,  ──▶  measured with all clients running
+    - speed: 0.5                 Docker mode                  (Phase 1: scripts/calibrate.py)
+    - speed: 0.25                → placement plan
+  memory_mb: 768                                                       │
+  timeline: links.yaml                                                 ▼
+                                                     resolved run config (saved per run):
+                                                     cpuset, --cpus, --memory per container
+```
+
+- **Placement** (`scripts/host_profile.py --placement`): one logical CPU per client on
+  separate physical cores. On hybrid CPUs, clients use one core type only. The server
+  gets the CPUs off the clients' cores, or their SMT siblings if there's no spare core.
+  The plan includes warnings (e.g. too few cores), and the orchestrator refuses to start
+  an experiment with unacknowledged warnings.
+- **Calibration** (Phase 1): starting from `--cpus = speed × ref`, run all clients at once
+  on the benchmark workload, measure samples/s, adjust quotas (a few iterations) until
+  the measured ratios are within ±5 % of the requested speeds. Store the result with the
+  host profile hash, power profile and image digest. A run refuses to start if any of
+  those differ from the calibration.
+- **Sizing by measurement:** round deadlines (ADD), SAFA lag thresholds and link
+  schedules are expressed relative to the calibrated per-step time and the measured
+  per-update transfer time, so they mean the same thing on any host.
+- Phase 0 dev-laptop numbers (`docs/PHASE0_REPORT.md`) are used only as a reference.
+
 ## 4. Experiment protocol
 - Run = (strategy, config, seed, partition alpha, timeline). Paired seeds across arms.
-- Output `results/<run_id>/`: `config.yaml` (fully resolved), `git.txt` (commit + dirty),
+- Output `results/<run_id>/`: `config.yaml` (fully resolved, including cpusets/quotas),
+  `host_profile.json`, `calibration.json`, `git.txt` (commit + dirty),
   `manifest.json` (verified limits, probes), `events.jsonl`, `eval.csv` (wall_clock_s,
   version, accuracy, loss).
 - Plots: accuracy vs wall-clock (primary), accuracy vs rounds/versions (secondary),
@@ -117,7 +151,7 @@ fl6g/
   archive/         old-capstone.zip
   docker/          Dockerfile (python + torch-cpu + iproute2 + iperf3)
   fl/              engine: protocol.py server.py client.py strategies/ data.py models.py
-  emu/             orchestrator.py timeline.py verify.py
+  emu/             orchestrator.py timeline.py verify.py placement.py calibrate.py
   configs/         experiment YAMLs + timelines
   scripts/         phase0 checks, benchmarks
   tests/           protocol, strategies (FedProx mu=0 == FedAvg), timeline determinism

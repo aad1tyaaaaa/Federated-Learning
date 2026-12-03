@@ -1,0 +1,566 @@
+{
+ "schema_version": 2,
+ "host": "ved-Predator-PH315-51",
+ "git": {
+  "commit": "3f0eeaf99648ecbccda2e488f5012048963f6c66",
+  "dirty": true
+ },
+ "checks": {
+  "docker_daemon": true,
+  "docker_not_desktop": true,
+  "cgroup_v2": true,
+  "netem_delay": true,
+  "netem_loss": true,
+  "tbf_rate": true,
+  "netem_tbf_chain": true,
+  "ifb": true,
+  "cgroup_cpu_max": true,
+  "cgroup_memory_max": true,
+  "cgroup_cpuset": true
+ },
+ "all_required_passed": true,
+ "warnings": [
+  "exactly as many physical cores as clients: server and OS share client cores' SMT siblings (or the clients' cores, if no SMT)",
+  "CPU clock varied >10% across runs: fix the CPU frequency/power profile before calibrating quotas (see docs/TARGET_HOST.md)",
+  "estimated peak memory leaves <500 MB headroom"
+ ],
+ "profile": {
+  "hostname": "ved-Predator-PH315-51",
+  "os": {
+   "pretty": "Linux Mint 22.3",
+   "id": "linuxmint",
+   "codename": "noble",
+   "kernel": "7.0.0-44-generic",
+   "arch": "x86_64"
+  },
+  "cpu": {
+   "model": "Intel(R) Core(TM) i5-8300H CPU @ 2.30GHz",
+   "logical": 8,
+   "physical": 4,
+   "hybrid": false
+  },
+  "topology": {
+   "online": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "hybrid": false,
+   "physical_cores": [
+    {
+     "package": 0,
+     "core_id": 0,
+     "cpus": [
+      0,
+      4
+     ],
+     "type": "uniform",
+     "max_mhz": 2300
+    },
+    {
+     "package": 0,
+     "core_id": 1,
+     "cpus": [
+      1,
+      5
+     ],
+     "type": "uniform",
+     "max_mhz": 2300
+    },
+    {
+     "package": 0,
+     "core_id": 2,
+     "cpus": [
+      2,
+      6
+     ],
+     "type": "uniform",
+     "max_mhz": 2300
+    },
+    {
+     "package": 0,
+     "core_id": 3,
+     "cpus": [
+      3,
+      7
+     ],
+     "type": "uniform",
+     "max_mhz": 2300
+    }
+   ]
+  },
+  "memory_mib": {
+   "MemTotal": 7777,
+   "MemAvailable": 2992,
+   "SwapTotal": 2047,
+   "SwapFree": 2047
+  },
+  "cpufreq": {
+   "driver": "intel_pstate",
+   "governor": "powersave",
+   "epp": "power",
+   "no_turbo": "1",
+   "boost": null,
+   "min_perf_pct": "20",
+   "power_profile": "power-saver",
+   "platform_profile": null,
+   "on_ac": true
+  },
+  "cgroup": {
+   "v2": true,
+   "controllers": "cpuset cpu io memory hugetlb pids rdma misc dmem"
+  },
+  "kernel_modules": {
+   "sch_netem": {
+    "config": "m",
+    "loaded": true
+   },
+   "sch_tbf": {
+    "config": "m",
+    "loaded": true
+   },
+   "ifb": {
+    "config": "m",
+    "loaded": true
+   },
+   "sch_htb": {
+    "config": "m",
+    "loaded": false
+   }
+  },
+  "docker": {
+   "installed": true,
+   "client": "29.10.1",
+   "context": "default",
+   "server": "29.10.1",
+   "cgroup_driver": "systemd",
+   "cgroup_version": "2",
+   "storage": "overlayfs",
+   "data_root": "/var/lib/docker",
+   "os": "Linux Mint 22.3",
+   "security": "name=apparmor,profile=default,name=seccomp,profile=builtin,name=cgroupns",
+   "rootless": false,
+   "docker_desktop": false
+  },
+  "python": "3.12.3",
+  "placement": {
+   "n_clients": 4,
+   "clients_cpuset": [
+    "0",
+    "1",
+    "2",
+    "3"
+   ],
+   "server_cpuset": "4,5,6,7",
+   "bench_cpuset": "0",
+   "warnings": [
+    "exactly as many physical cores as clients: server and OS share client cores' SMT siblings (or the clients' cores, if no SMT)"
+   ]
+  }
+ },
+ "net": {
+  "baseline_ping": {
+   "sent": 100,
+   "received": 100,
+   "loss_pct": 0.0,
+   "rtt_min_ms": 0.067,
+   "rtt_avg_ms": 0.204,
+   "rtt_max_ms": 0.485
+  },
+  "netem_ping": {
+   "sent": 500,
+   "received": 485,
+   "loss_pct": 3.0,
+   "rtt_min_ms": 100.075,
+   "rtt_avg_ms": 100.241,
+   "rtt_max_ms": 100.954
+  },
+  "baseline_iperf3_mbps": 14408.0,
+  "tbf_iperf3_mbps": 9.55,
+  "chain_ping": {
+   "rtt_min_ms": 50.106,
+   "rtt_avg_ms": 50.152,
+   "rtt_max_ms": 50.367
+  },
+  "chain_iperf3_mbps": 4.67,
+  "ifb": true,
+  "cgroup_readback": {
+   "cpu.max": "50000 100000",
+   "memory.max": "536870912",
+   "memory.swap.max": "0",
+   "cpuset.cpus.effective": "0-1"
+  }
+ },
+ "bench": {
+  "isolated": [
+   {
+    "label": "isolated cpus=none",
+    "host": "ved-Predator-PH315-51",
+    "torch": "2.15.0+cpu",
+    "cpu_mhz_during": {
+     "cpus": [
+      0
+     ],
+     "n": 20,
+     "min": 2299.967,
+     "median": 2299.998,
+     "max": 2300.021
+    },
+    "threads": 1,
+    "batch": 32,
+    "n_params": 1663370,
+    "model_bytes_fp32": 6653480,
+    "steps_measured": 91,
+    "wall_s": 10.101,
+    "step_ms_mean": 110.99,
+    "step_ms_median": 105.61,
+    "step_ms_p90": 135.32,
+    "step_ms_max": 179.83,
+    "samples_per_s": 288.3,
+    "epoch_s_est": 52.1,
+    "eval_2000_s": 2.762,
+    "rss_mb_after_import": 223.0,
+    "rss_mb_after_data": 276.2,
+    "peak_rss_mb": 491.1,
+    "cgroup": {
+     "cpu.max": "max 100000",
+     "cpuset.cpus.effective": "0",
+     "memory.max": "805306368",
+     "memory.peak_mb": 398.0,
+     "nr_throttled_during": 0,
+     "throttled_ms_during": 0.0
+    }
+   },
+   {
+    "label": "isolated cpus=1.0",
+    "host": "ved-Predator-PH315-51",
+    "torch": "2.15.0+cpu",
+    "cpu_mhz_during": {
+     "cpus": [
+      0
+     ],
+     "n": 20,
+     "min": 2299.988,
+     "median": 2300.001,
+     "max": 2300.138
+    },
+    "threads": 1,
+    "batch": 32,
+    "n_params": 1663370,
+    "model_bytes_fp32": 6653480,
+    "steps_measured": 95,
+    "wall_s": 10.088,
+    "step_ms_mean": 106.19,
+    "step_ms_median": 105.3,
+    "step_ms_p90": 119.82,
+    "step_ms_max": 132.46,
+    "samples_per_s": 301.4,
+    "epoch_s_est": 49.8,
+    "eval_2000_s": 2.602,
+    "rss_mb_after_import": 223.2,
+    "rss_mb_after_data": 276.3,
+    "peak_rss_mb": 503.5,
+    "cgroup": {
+     "cpu.max": "100000 100000",
+     "cpuset.cpus.effective": "0",
+     "memory.max": "805306368",
+     "memory.peak_mb": 410.4,
+     "nr_throttled_during": 2,
+     "throttled_ms_during": 0.9
+    }
+   },
+   {
+    "label": "isolated cpus=0.75",
+    "host": "ved-Predator-PH315-51",
+    "torch": "2.15.0+cpu",
+    "cpu_mhz_during": {
+     "cpus": [
+      0
+     ],
+     "n": 20,
+     "min": 899.983,
+     "median": 1399.972,
+     "max": 2100.013
+    },
+    "threads": 1,
+    "batch": 32,
+    "n_params": 1663370,
+    "model_bytes_fp32": 6653480,
+    "steps_measured": 50,
+    "wall_s": 10.108,
+    "step_ms_mean": 202.15,
+    "step_ms_median": 193.57,
+    "step_ms_p90": 289.94,
+    "step_ms_max": 334.09,
+    "samples_per_s": 158.3,
+    "epoch_s_est": 94.8,
+    "eval_2000_s": 8.426,
+    "rss_mb_after_import": 223.3,
+    "rss_mb_after_data": 276.4,
+    "peak_rss_mb": 502.7,
+    "cgroup": {
+     "cpu.max": "75000 100000",
+     "cpuset.cpus.effective": "0",
+     "memory.max": "805306368",
+     "memory.peak_mb": 409.4,
+     "nr_throttled_during": 101,
+     "throttled_ms_during": 2465.2
+    }
+   },
+   {
+    "label": "isolated cpus=0.5",
+    "host": "ved-Predator-PH315-51",
+    "torch": "2.15.0+cpu",
+    "cpu_mhz_during": {
+     "cpus": [
+      0
+     ],
+     "n": 20,
+     "min": 799.973,
+     "median": 899.997,
+     "max": 900.014
+    },
+    "threads": 1,
+    "batch": 32,
+    "n_params": 1663370,
+    "model_bytes_fp32": 6653480,
+    "steps_measured": 19,
+    "wall_s": 10.186,
+    "step_ms_mean": 536.08,
+    "step_ms_median": 559.6,
+    "step_ms_p90": 582.38,
+    "step_ms_max": 604.14,
+    "samples_per_s": 59.7,
+    "epoch_s_est": 251.4,
+    "eval_2000_s": 12.603,
+    "rss_mb_after_import": 222.0,
+    "rss_mb_after_data": 275.2,
+    "peak_rss_mb": 545.1,
+    "cgroup": {
+     "cpu.max": "50000 100000",
+     "cpuset.cpus.effective": "0",
+     "memory.max": "805306368",
+     "memory.peak_mb": 453.7,
+     "nr_throttled_during": 102,
+     "throttled_ms_during": 5015.4
+    }
+   },
+   {
+    "label": "isolated cpus=0.25",
+    "host": "ved-Predator-PH315-51",
+    "torch": "2.15.0+cpu",
+    "cpu_mhz_during": {
+     "cpus": [
+      0
+     ],
+     "n": 20,
+     "min": 799.978,
+     "median": 899.99,
+     "max": 2300.001
+    },
+    "threads": 1,
+    "batch": 32,
+    "n_params": 1663370,
+    "model_bytes_fp32": 6653480,
+    "steps_measured": 10,
+    "wall_s": 10.601,
+    "step_ms_mean": 1060.06,
+    "step_ms_median": 1099.67,
+    "step_ms_p90": 1117.15,
+    "step_ms_max": 1193.45,
+    "samples_per_s": 30.2,
+    "epoch_s_est": 497.2,
+    "eval_2000_s": 27.08,
+    "rss_mb_after_import": 223.1,
+    "rss_mb_after_data": 276.3,
+    "peak_rss_mb": 499.2,
+    "cgroup": {
+     "cpu.max": "25000 100000",
+     "cpuset.cpus.effective": "0",
+     "memory.max": "805306368",
+     "memory.peak_mb": 405.9,
+     "nr_throttled_during": 106,
+     "throttled_ms_during": 7868.7
+    }
+   }
+  ],
+  "concurrent": [
+   {
+    "label": "concurrent c0 cpus=1.0 cpuset=0",
+    "host": "ved-Predator-PH315-51",
+    "torch": "2.15.0+cpu",
+    "cpu_mhz_during": {
+     "cpus": [
+      0
+     ],
+     "n": 20,
+     "min": 2299.981,
+     "median": 2300.0,
+     "max": 2300.023
+    },
+    "threads": 1,
+    "batch": 32,
+    "n_params": 1663370,
+    "model_bytes_fp32": 6653480,
+    "steps_measured": 83,
+    "wall_s": 10.075,
+    "step_ms_mean": 121.38,
+    "step_ms_median": 120.19,
+    "step_ms_p90": 130.95,
+    "step_ms_max": 150.23,
+    "samples_per_s": 263.6,
+    "epoch_s_est": 56.9,
+    "eval_2000_s": 3.153,
+    "rss_mb_after_import": 223.0,
+    "rss_mb_after_data": 276.2,
+    "peak_rss_mb": 548.0,
+    "cgroup": {
+     "cpu.max": "100000 100000",
+     "cpuset.cpus.effective": "0",
+     "memory.max": "805306368",
+     "memory.peak_mb": 451.6,
+     "nr_throttled_during": 1,
+     "throttled_ms_during": 0.9
+    }
+   },
+   {
+    "label": "concurrent c1 cpus=0.75 cpuset=1",
+    "host": "ved-Predator-PH315-51",
+    "torch": "2.15.0+cpu",
+    "cpu_mhz_during": {
+     "cpus": [
+      1
+     ],
+     "n": 20,
+     "min": 2299.968,
+     "median": 2300.007,
+     "max": 2300.027
+    },
+    "threads": 1,
+    "batch": 32,
+    "n_params": 1663370,
+    "model_bytes_fp32": 6653480,
+    "steps_measured": 59,
+    "wall_s": 10.084,
+    "step_ms_mean": 170.91,
+    "step_ms_median": 176.82,
+    "step_ms_p90": 187.78,
+    "step_ms_max": 222.72,
+    "samples_per_s": 187.2,
+    "epoch_s_est": 80.2,
+    "eval_2000_s": 4.488,
+    "rss_mb_after_import": 223.2,
+    "rss_mb_after_data": 276.3,
+    "peak_rss_mb": 503.0,
+    "cgroup": {
+     "cpu.max": "75000 100000",
+     "cpuset.cpus.effective": "1",
+     "memory.max": "805306368",
+     "memory.peak_mb": 424.4,
+     "nr_throttled_during": 101,
+     "throttled_ms_during": 2416.7
+    }
+   },
+   {
+    "label": "concurrent c2 cpus=0.5 cpuset=2",
+    "host": "ved-Predator-PH315-51",
+    "torch": "2.15.0+cpu",
+    "cpu_mhz_during": {
+     "cpus": [
+      2
+     ],
+     "n": 20,
+     "min": 899.98,
+     "median": 2300.0,
+     "max": 2300.027
+    },
+    "threads": 1,
+    "batch": 32,
+    "n_params": 1663370,
+    "model_bytes_fp32": 6653480,
+    "steps_measured": 36,
+    "wall_s": 10.074,
+    "step_ms_mean": 279.82,
+    "step_ms_median": 282.77,
+    "step_ms_p90": 299.48,
+    "step_ms_max": 522.85,
+    "samples_per_s": 114.4,
+    "epoch_s_est": 131.2,
+    "eval_2000_s": 13.718,
+    "rss_mb_after_import": 223.2,
+    "rss_mb_after_data": 276.4,
+    "peak_rss_mb": 494.0,
+    "cgroup": {
+     "cpu.max": "50000 100000",
+     "cpuset.cpus.effective": "2",
+     "memory.max": "805306368",
+     "memory.peak_mb": 415.1,
+     "nr_throttled_during": 101,
+     "throttled_ms_during": 4934.1
+    }
+   },
+   {
+    "label": "concurrent c3 cpus=0.25 cpuset=3",
+    "host": "ved-Predator-PH315-51",
+    "torch": "2.15.0+cpu",
+    "cpu_mhz_during": {
+     "cpus": [
+      3
+     ],
+     "n": 20,
+     "min": 799.998,
+     "median": 899.99,
+     "max": 1300.011
+    },
+    "threads": 1,
+    "batch": 32,
+    "n_params": 1663370,
+    "model_bytes_fp32": 6653480,
+    "steps_measured": 11,
+    "wall_s": 10.324,
+    "step_ms_mean": 938.52,
+    "step_ms_median": 923.86,
+    "step_ms_p90": 999.67,
+    "step_ms_max": 1001.7,
+    "samples_per_s": 34.1,
+    "epoch_s_est": 440.2,
+    "eval_2000_s": 29.9,
+    "rss_mb_after_import": 222.9,
+    "rss_mb_after_data": 276.1,
+    "peak_rss_mb": 485.1,
+    "cgroup": {
+     "cpu.max": "25000 100000",
+     "cpuset.cpus.effective": "3",
+     "memory.max": "805306368",
+     "memory.peak_mb": 424.5,
+     "nr_throttled_during": 104,
+     "throttled_ms_during": 7724.1
+    }
+   }
+  ],
+  "concurrent_relative_speed": {
+   "concurrent c0 cpus=1.0 cpuset=0": 1.0,
+   "concurrent c1 cpus=0.75 cpuset=1": 0.71,
+   "concurrent c2 cpus=0.5 cpuset=2": 0.434,
+   "concurrent c3 cpus=0.25 cpuset=3": 0.129
+  },
+  "memory": {
+   "client_peak_rss_mb": 548.0,
+   "server_peak_est_mb": 548.0,
+   "all_peak_est_mb": 2740,
+   "host_available_mb_at_profile": 2992,
+   "headroom_mb": 252,
+   "fits": false
+  },
+  "cpu_mhz_median_range": [
+   899.99,
+   2300.007
+  ],
+  "frequency_stable": false
+ }
+}
