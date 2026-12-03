@@ -13,7 +13,7 @@ The rules in `CLAUDE.md` don't change.
  │  orchestrator (host python)                                           │
  │   ├─ host profile + calibration → cpusets, quotas, memory limits      │
  │   ├─ launches containers with per-client --cpus/--cpuset/--memory     │
- │   ├─ link scheduler: docker exec <c> tc qdisc replace ... (timeline)  │
+ │   ├─ link scheduler: docker exec <c>-net tc qdisc replace (timeline)  │
  │   ├─ dropout scheduler: docker pause/unpause/kill (timeline)          │
  │   └─ verifier: reads cgroup files, ping/iperf3 probes → run manifest  │
  │                                                                       │
@@ -183,8 +183,13 @@ into one explicit sorted list of primitive events with full link specs (`timelin
 with a sha256), so paired runs replay identical events. Overlapping outages of one
 client are rejected. During the run one thread per client applies its events on time:
 each link change is one `docker exec` that applies and reads back `tc -j qdisc show` for
-both devices. Link changes for a paused or killed container are deferred until it runs
-again; a restarted container gets its ifb redirect and current link first. Every event is
+both devices. The exec goes to a per-client **tc sidecar** (`<client>-net`, started with
+`--network container:<client>`, `NET_ADMIN`, 64 MB, pinned to the server's cores): it
+shares the client's network namespace but not its CPU quota, so a 0.13-core client does
+not delay its own link changes (it did by up to 3.8 s before the sidecar). Link changes
+for a paused or killed container are deferred until it runs again; after a crash, the
+restarted client gets a fresh netns, so its sidecar is restarted too and the ifb redirect
+and current link are applied first. Every event is
 logged with planned time, applied start/end, lag, result and readback
 (`timeline_applied.jsonl`). Stated tolerance: the command has finished within 1 s of the planned time (2 s for a
 container `start`, which alone takes ~1 s).

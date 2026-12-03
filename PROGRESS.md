@@ -152,3 +152,203 @@ loss + 5 Mbit up, 10 Mbit down.
 4. Should communication time be split per task (download / train / upload) in the logs?
    On the lossy link, ~55 % of a round was communication.
 5. Git author is still the placeholder `fl6g team <fl6g@localhost>`. Use your GitHub identity from now on?
+
+## Phase 2: emulation layer: calibration, timeline, presets (2026-12-03)
+
+**Goal:** make heterogeneity reproducible and measurable before any method comparison:
+engine fixes R1–R6 from the Phase 1 review, a per-task timing breakdown (2a), per-host CPU
+calibration (2b), a timeline scheduler for link changes and outages (2c), scenario
+presets (2d), tests (2e), two smoke runs (2f) and a run-length model (2g, proposal only).
+
+**Planner decisions applied**
+1. Fixed local steps K by default (`local_steps` = 50). The epoch path is kept and now has a test.
+2. Sync FedAvg: fixed `round_timeout_s` (`"auto"` = 3× the predicted healthy round from
+   calibration + links, `emu/runlength.py`) and `min_clients` (default 2). At the timeout it
+   aggregates if ≥ min_clients updates arrived, otherwise skips the round (the round still
+   counts, `rounds_skipped` counter). Not adaptive.
+3. Communication logged per task (2a). 4. Fixed-frequency setup preferred on the target and
+   recorded per run (`cpufreq` in manifest + calibration fingerprint). 5. Repo-local git
+   author Vedang Rode (noreply address); global config untouched.
+
+**Built**
+- Engine (R1–R6, `fl/server.py`, `fl/client.py`, `fl/strategies/fedavg.py`, `fl/data.py`):
+  - R1: a rejection of the sender's own outstanding task (`bad_shape`, `version_mismatch`,
+    `bad_dtype`, `non_finite`) sets `state="rejected"` and calls `on_task_cancelled`.
+  - R2: `check_tensors` (shape → dtype float32 → finite).
+  - R3: seed = `derive_seed(run_seed, cid, k)`, k = tasks dispatched to that client so far
+    (asserted k == round for sync FedAvg, C = 1).
+  - R4: `eval_every_versions` / `eval_min_interval_s`; skipped versions logged; the final
+    model is always evaluated.
+  - R5: stratified 5,000-image validation hold-out (`data_split_seed`, cached as
+    `data/splits/fmnist_val5000_s0.npz`); only the remainder is partitioned; `eval_set` =
+    `val` (default) | `test`, recorded in the manifest.
+  - R6: `data_seed` explicit (default = `seed`).
+  - Liveness: HEARTBEAT messages (2 s, timeout 20 s), progress per 256 KiB chunk, dead
+    connections dropped with `transport.abort()`. Client outbox: an update is kept until
+    ACK/REJECT and re-sent after reconnect, so an update from before an outage is judged by
+    the server (`stale`/`late`) instead of lost.
+- 2a timing: per task download / queue / compute / upload / turnaround / idle wait, plus
+  aggregation and round time (`summary.json` → `timing`, `report.md`). Clock: Unix time
+  (`CLOCK_REALTIME`) on the shared host clock. Containers do not namespace it, so server and
+  client timestamps are directly comparable.
+- 2b `emu/calibrate.py`: `fl/bench.py` streams per-step times while the host sweeps CPU
+  quotas with all client slots busy at once. It solves the quota for 1×/2×/4×/8× per slot
+  (log-log interpolation), then verifies each preset and refines it. Writes
+  `calibration/<fingerprint>.json` (fingerprint = sha256 of host identity, power
+  settings, image, cpusets, workload). Non-smoke runs refuse to start without a matching
+  file; runs without one are labelled SMOKE. Per-client achieved error and the tolerance
+  are recorded in the manifest.
+- 2c `emu/timeline.py`: explicit events, CSV traces and seeded Gilbert-Elliott chains
+  expand before the run into one sorted primitive list (`timeline.json`, sha256): link /
+  pause / unpause / blackhole_on/off / kill / start. One thread per client applies events
+  on time, logs planned vs applied with `tc -j` readback (`timeline_applied.jsonl`) and
+  defers link changes for paused/killed containers. tc runs in a per-client **netns
+  sidecar** (see "Failed / fixed"). Netem `seed` per (run seed, client, direction).
+- 2d `emu/presets.py`: network stable (5/10/20/40 ms one way; 100/50/20/10 Mbit), moderate
+  (+ jitter 25 % of delay, 1 % loss), harsh (stable base + Gilbert-Elliott every 10 s: p_gb
+  0.15, p_bg 0.25, good 2 % loss, bad 0.2× rate + 10 % loss; mean loss 5 %; plus c1 sleep
+  30 s @150 s, c2 blackhole 40 s @270 s, c3 sleep 30 s @420 s). System homogeneous
+  1:1:1:1, mild 1:1:2:4, severe 1:2:4:8. Data α 100 / 0.5 / 0.1.
+- `emu/report.py` (report.md per run), `emu/runlength.py` (2g), `fl/plot.py` shades
+  outages and GE-bad periods.
+- 2e tests (all in `tests/`, run in the container): R1 per reason, R2, R3 seed/k, R4
+  cadence, FedAvg timeout aggregate/skip and min_clients, val split, epochs vs steps,
+  calibration grid/solver, links, timeline determinism (same seed → identical timeline and
+  sha; different seed → different GE events, same outages), GE stationary bad fraction,
+  runner on-time application within 0.15 s in-process, blackhole restores the latest link,
+  deferral while paused/killed, sidecar mapping, and end-to-end over TCP: a blackholed
+  client reconnects, its pre-outage update is rejected `stale` and it then trains on the
+  newest model; a crashed client restarts and rejoins.
+
+**Commands**
+```bash
+docker run --rm -v "$PWD:/app" -w /app fl6g-torch:p1 python -m unittest discover -s tests -t .
+python3 -m emu.calibrate --accept-warnings            # ~25 min on the dev laptop
+python3 -m emu.orchestrator configs/phase2_events_check.toml --accept-warnings
+python3 -m emu.orchestrator configs/phase2_stable_mild_a0.5.toml --accept-warnings
+python3 -m emu.orchestrator configs/phase2_harsh_severe_a0.1.toml --accept-warnings
+python3 -m emu.report results/<run_id>                # regenerate report.md
+```
+
+**Calibration (dev laptop, i5-8300H, power-saver; `calibration/1394ca20b6ab.json`)**
+1× = the slowest slot at a full core, 89.47 ms/step (all four slots busy). Achieved
+slowdown error per client, all within ±5 % (dev tolerance is ±10 %, target gate ±5 %):
+
+| preset | quotas | achieved | error % |
+|---|---|---|---|
+| homogeneous | 0.99 / 1.00 / 0.97 / 1.00 | 0.99 / 1.00 / 1.01 / 1.00 | −0.8 / 0.4 / 1.0 / −0.4 |
+| mild | 0.99 / 1.00 / 0.50 / 0.25 | 1.00 / 1.00 / 2.01 / 4.14 | −0.2 / 0.2 / 0.4 / 3.6 |
+| severe | 0.99 / 0.53 / 0.26 / 0.13 | 1.00 / 1.93 / 4.04 / 7.96 | 0.0 / −3.3 / 0.9 / −0.5 |
+
+**Events check** (homogeneous, stable, 14 rounds, K = 20; c0 link change @20/@70 s, c1 sleep
+30 s @25, c2 blackhole 30 s @30, c3 crash @35 + restart @45):
+`results/20261203-192325_p2_events_stable-homogeneous-a0.5_s0` (commit `7d28e1a`, with sidecar).
+All 8 events applied, lag median 0.32 s / max 1.04 s (`start`, includes the sidecar
+restart; tolerance 1 s, 2 s for `start`), 0 late, 0 readback mismatches. All three
+outages ended in hb_timeout leaves and rejoins (3 cancelled tasks). Round 2 was skipped
+(only c0 returned before the timeout). 13 versions, val acc 0.7165, 196 s. Identical
+accuracy to the earlier run without the sidecar (`20261203-182335`, dirty tree).
+
+**2f run 1: FedAvg, stable / mild / α 0.5** (`results/20261203-182956_p2_fedavg_stable-mild-a0.5_s0`,
+commit `d06eb1b`, clean; 20 rounds, K = 50, round timeout auto 86.1 s)
+- Accuracy (val) vs wall clock: v1 0.488 @58 s, v5 0.698 @219 s, v10 0.763 @414 s,
+  v15 0.779 @610 s, **v20 0.803 @815 s** (run 819 s).
+- Timing medians (s):
+
+  | client | download | compute | upload | turnaround | idle wait |
+  |---|---|---|---|---|---|
+  | c0 (1×, 5 ms/100 Mbit) | 0.59 | 4.62 | 0.59 | 5.80 | 34.98 |
+  | c1 (1×, 10 ms/50 Mbit) | 1.18 | 4.25 | 1.18 | 6.61 | 34.27 |
+  | c2 (2×, 20 ms/20 Mbit) | 2.90 | 12.03 | 2.89 | 17.88 | 22.06 |
+  | c3 (4×, 40 ms/10 Mbit) | 5.79 | 28.86 | 5.78 | 40.46 | 0.10 |
+
+  Round median 40.5 s (min 35.8, max 57.7), aggregation 0.09 s. Transfers match the
+  model (c3 predicted 5.9 s); per-task overhead ≈ 0.03 s. No events (stable preset).
+- **In-run slowdown 1 : 0.92 : 2.61 : 6.25 vs target 1 : 1 : 2 : 4.** In-run ms/step
+  92 / 85 / 241 / 577 vs calibrated 79 / 79 / 159 / 327. Calibration runs every slot
+  continuously; in the run the fast clients idle 35 s per round, and under power-saver the
+  package frequency and the CFS quota interplay differently with bursty load. The
+  homogeneous events check (no throttling) matched calibration. See open question 1.
+- Peak memory: clients 313–324 MB, server 528 MB. Traffic 532 MB each way. 80/80 accepted.
+
+**2f run 2: FedAvg, harsh / severe / α 0.1** — HARSH_RERUN_TBD
+
+**2g: run length (proposal only; nothing changed)**
+`emu/runlength.py`: per round and client k,
+T_k = D_k + K·s_k·t₁ + U_k + o, with D_k, U_k = B/R_k + h_k·RTT_k (R_k = min(0.95 × tbf
+rate, Mathis 1.22·MSS/(RTT·√p)); h_k = slow-start round trips after idle, ~log₂(BDP/10 MSS)+1),
+o ≈ 0.1 s (fitted; measured 0.03–0.06 s), T_round = max_k T_k + a (a ≈ 0.05–0.1 s);
+40-round wall clock ≈ 40·T_round + start-up (~1 min). B = 6.65 MB (McMahan CNN, fp32).
+Check: with the measured in-run c3 step (577 ms) it gives 40.6 s per round vs 40.5 s measured
+in run 1; with the calibrated step (4 × 92 ms) it predicts 30.4 s.
+
+Dev numbers, stable links, t₁ = 92 ms (in-run 1× step on this laptop):
+
+| system preset | K = 50 round | K = 50, 40 rounds | K = 25, 40 rounds |
+|---|---|---|---|
+| homogeneous | 16.6 s | 11.0 min | 9.5 min |
+| mild | 30.4 s | 20.2 min | 14.1 min |
+| severe | 48.8 s | 32.5 min | 20.2 min |
+
+Severe is compute-bound (c3: 36.8 s compute + 2 × 5.9 s transfer). Options to stay near 30 min:
+- Keep K = 50 if the target CPU is faster: t₁ = 66 ms → severe 25.6 min; t₁ = 35 ms → 17.3 min.
+  Measure t₁ on the target first (calibration prints it).
+- K = 25 halves compute: severe 20.2 min, mild 14.1 min (fewer steps per round → more rounds
+  to the same accuracy, so compare by wall clock, not by round).
+- Smaller model (FC 512 → 128, ~455 k params, 1.82 MB): transfers 5.9 → ~1.6 s on the 10 Mbit
+  link; severe ≈ 27 min at K = 50 (compute is conv-dominated and assumed unchanged).
+  Changes the model from the McMahan baseline, so it is the planner's call.
+- Harsh links add timeout rounds (each up to 3× the healthy round), so harsh runs are
+  longer than this table. Budget them separately.
+
+**Failed / fixed during the phase**
+- `docker update --cpus` / `--cpu-quota` values were rounded **up** to whole 10 ms/s by the
+  systemd cgroup driver (`CPUQuotaPerSecUSec`), so quota 0.996 became 1.00 and verification
+  failed. Fixed: quotas live on a 1 % grid everywhere and are set with `--cpu-period 100000
+  --cpu-quota N`. The cgroup readback must match exactly.
+- The median step time jumped between CFS 100 ms periods at low quotas. Switched to the mean.
+- At a full core the four slots differed by ~13 %. 1× is now the slowest slot and 1× clients
+  are refined too.
+- `pkill -f emu.calibrate` matched its own bash command line and killed the shell. Use narrower patterns.
+- Events check: `start` lag 1.03 s vs 1 s tolerance (`docker start` alone takes ~1 s).
+  Tolerance is now per kind (2 s for `start`).
+- **Timeline lag for throttled clients.** In the first harsh run
+  (`results/20261203-184947_p2_fedavg_harsh-severe-a0.1_s0`, commit `d06eb1b`, kept for
+  reference), 32 of 122 applied events were later than 1 s (max 3.83 s), almost all on c2/c3
+  (quota 0.26/0.13): `docker exec tc` ran inside the throttled cgroup. Fixed with a tc
+  sidecar per client (`--network container:<client>`, unthrottled, server cores; restarted
+  after a client crash to join the new netns; tested by hand and in the events check).
+  No root/nsenter needed. Run 2 above is the rerun.
+
+**Deviations**
+- Calibration statistic is the **mean** step time, not the median (CFS quantisation, above).
+  Approved by the planner.
+- CPU quotas on a **1 % grid** (systemd rounding, above). At 8× this is coarse: 0.13 vs
+  0.12 is an 8 % step, so 8× can only be hit to within a few percent. Approved by the planner.
+- 1× = slowest slot at a full core (not "a full core").
+- Tolerance: ±10 % on the dev laptop, ±5 % gate on the target. This calibration happens to be
+  within 5 %; the file records `tolerance` 0.05 (CLI `--tolerance 0.10` exists).
+- `stale` vs `late`: a cancelled task whose version moved on is `stale`; cancelled with the
+  version unchanged, or expired, is `late`.
+- Phase 1 partitions are reproducible only with `val_size = 0` (the Phase 1 config now sets
+  it, plus `smoke = true`, `eval_set = "test"`). New runs default to `eval_set = "val"`.
+- Harsh preset parameters (GE every 10 s, mean loss 5 %, outage times) are my choice; the
+  prompt did not fix them.
+- FedAvg waits until `min_clients` clients are connected before the first round (otherwise
+  round 1 could be decided by whoever connected first).
+- The first events-check run (`20261203-182335`) was from a dirty tree (pre-commit
+  `337f5d9`). It has been rerun at `7d28e1a` (clean); both are kept.
+- Link changes for a paused client are still deferred until unpause, although the sidecar
+  could apply them. Kept, because a sleeping device does not observe its link anyway.
+
+**Open questions for the planner**
+1. In-run vs calibrated slowdown under power-saver (run 1: 2.61× / 6.25× instead of 2× / 4×).
+   On the target with a fixed frequency this may vanish; if not: calibrate with a duty
+   cycle that mimics a round (busy K steps, then idle), or correct quotas online from the
+   measured compute times of the first rounds?
+2. Under harsh links, the auto timeout is 3× the *healthy* round, so the slowest client on a
+   GE-bad link rarely makes it (run 1 of harsh: c3 never contributed). Intended for the
+   FedAvg baseline, or should the timeout use the harsh preset's mean goodput?
+3. Harsh preset severity: 10 % loss in the bad state caps TCP at ~1 Mbit/s at 80 ms RTT.
+   Keep, or soften to e.g. 5 %?
+4. 2g: which option (K = 25, smaller FC, or decide after measuring t₁ on the target)?
