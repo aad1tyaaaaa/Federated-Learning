@@ -1,0 +1,26 @@
+# Short integration check of the Phase 3 methods on the real testbed (not a result).
+name = "p3_check"
+order_seed = 0
+
+[[cells]]
+id = "scaffold"
+config = "configs/p3/base.toml"
+seeds = [0]
+[cells.set]
+"label" = "CHECK"
+"strategy.name" = "scaffold"
+"server.max_wall_s" = 90
+"server.time_budget_s" = 90
+
+[[cells]]
+id = "fednova_partial"
+config = "configs/p3/base.toml"
+seeds = [0]
+[cells.set]
+"label" = "CHECK"
+"scenario.system" = "mild"
+"strategy.name" = "fednova"
+"strategy.partial_work" = true
+"strategy.work_budget_s" = 2.0
+"server.max_wall_s" = 90
+"server.time_budget_s" = 90
