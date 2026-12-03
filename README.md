@@ -32,8 +32,20 @@ hard-coded.
 
 - [x] Phase 0 (dev laptop): repo bootstrap, Docker + netem + cgroup verification, CPU benchmark
 - [ ] Phase 0 (target machine): `bash scripts/phase0_all.sh` once the PC is available
-- [ ] Phase 1: FL engine + FedAvg on the emulated testbed
+- [x] Phase 1: FL engine + FedAvg on the emulated testbed (dev laptop smoke run)
 - [ ] Phase 2+: methods per challenge, experiments, report
+
+## Running
+
+```bash
+# build the image once per host (torch CPU + tc/iperf3 + matplotlib)
+docker build -t fl6g-torch:p1 -f docker/torch-cpu.Dockerfile docker
+bash scripts/get_fmnist.sh
+# tests (inside the image; the link/orchestrator tests also run on the host)
+docker run --rm -v "$PWD:/app" -w /app fl6g-torch:p1 python -m unittest discover -s tests -t .
+# one experiment -> results/<timestamp>_<name>_s<seed>/
+python3 -m emu.orchestrator configs/phase1_fedavg_smoke.toml [--seed N] [--accept-warnings]
+```
 
 ## Layout
 
@@ -42,6 +54,10 @@ CLAUDE.md / AGENTS.md   agent rules (AGENTS.md is a copy)
 docs/                   architecture, reports
 research/               literature matrix, host inventories, papers
 archive/                frozen backup of the previous workspace
+fl/                     FL engine: protocol, server, client, strategies/, data, train, plot
+emu/                    host side: host_profile (placement), links (tc), orchestrator
+configs/                experiment TOML files
+tests/                  unittest suite
 scripts/                environment checks and benchmarks (run with bash/python3)
 results/  data/         git-ignored outputs and datasets
 ```

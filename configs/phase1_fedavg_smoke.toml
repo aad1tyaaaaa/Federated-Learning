@@ -1,0 +1,54 @@
+# Phase 1 smoke test: FedAvg end to end on the emulated testbed.
+# Short on purpose (fixed 50 local steps, 8 rounds), to check the pipeline, not to measure.
+#   python3 -m emu.orchestrator configs/phase1_fedavg_smoke.toml [--accept-warnings]
+
+name = "fedavg_smoke"
+seed = 0
+model = "mcmahan_cnn"
+image = "fl6g-torch:p1"
+
+[data]
+alpha = 0.5            # Dirichlet label skew (100 ~ IID, 0.5, 0.1)
+
+[server]
+memory = "1g"
+threads = 2            # torch threads for evaluation
+eval_samples = 10000   # full Fashion-MNIST test set
+max_wall_s = 1800
+port = 7000
+
+[strategy]
+name = "fedavg"
+rounds = 8
+fraction = 1.0
+# round_deadline_s = 120   # optional; FedAvg in the paper has no deadline
+
+[strategy.client]
+lr = 0.05
+batch_size = 32
+local_steps = 50       # fixed work per round (instead of local_epochs) for the smoke test
+
+# Clients: cpusets come from the host profile. `speed` is the relative speed, used as the
+# CPU quota until calibration exists (Phase 1 limitation, flagged in the manifest).
+# Links: up = client->server, down = server->client.
+[[clients]]
+speed = 1.0
+memory = "768m"
+
+[[clients]]
+speed = 0.75
+memory = "768m"
+up = { delay_ms = 10 }
+down = { delay_ms = 10 }
+
+[[clients]]
+speed = 0.5
+memory = "768m"
+up = { delay_ms = 25, rate_mbit = 20 }
+down = { delay_ms = 25, rate_mbit = 20 }
+
+[[clients]]
+speed = 0.25
+memory = "768m"
+up = { delay_ms = 50, loss_pct = 1.0, rate_mbit = 5 }
+down = { delay_ms = 50, rate_mbit = 10 }

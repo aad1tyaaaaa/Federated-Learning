@@ -1,6 +1,8 @@
 # Architecture (draft)
 
-Status: draft for Phase 1. Interfaces may change, but the rules in `CLAUDE.md` don't.
+Status: Phase 1 implemented the engine (§2), FedAvg, links and the orchestrator (§3).
+Calibration (§3.1) and the timeline scheduler are still design-only. The rules in
+`CLAUDE.md` don't change.
 
 ## 1. Overview
 
@@ -22,16 +24,16 @@ Status: draft for Phase 1. Interfaces may change, but the rules in `CLAUDE.md` d
  └───────────────────────────────────────────────────────────────────────┘
 ```
 
-All shaping happens on each container's own `eth0` (egress). Ingress shaping, if needed,
-uses an `ifb` device *inside* the container's network namespace. Host interfaces are
-never modified.
+All shaping happens inside each **client** container: the uplink on `eth0` egress, and the
+downlink on `ifb0`, which receives `eth0` ingress through a u32 redirect (`emu/links.py`).
+Host interfaces are never modified.
 
 ## 2. FL engine
 
 ### 2.1 Wire protocol
 - TCP, one persistent connection per client. Frame = 4-byte big-endian length + payload.
-- Payload = small msgpack/JSON header + raw tensor bytes. Tensors are a flat float32
-  `state_dict` serialized in a fixed key order, so there's no pickle over the network.
+- Payload = JSON header (with a `[name, dtype, shape]` list) + raw tensor bytes in
+  `state_dict` order, so there's no pickle over the network (`fl/protocol.py`, max frame 512 MiB).
 - Message types: `HELLO(client_id, capabilities)`, `TASK(task_id, model_version, weights,
   hyperparams, deadline)`, `UPDATE(task_id, base_version, delta|weights, n_samples,
   n_steps, extras)`, `ACK/REJECT(reason)`, `HEARTBEAT`, `BYE`.
@@ -53,6 +55,9 @@ dispatch()           -> strategy.select(clients) -> send TASKs
 ```
 
 Every accepted or rejected update is logged with wall-clock time, client, versions and reason.
+Aggregation sums updates in **client-id order**, not arrival order. Floating-point addition
+is not associative, and arrival order depends on timing, so this keeps seeded runs
+bit-identical (tested in `tests/test_e2e.py`).
 
 ### 2.3 Strategy interface
 
@@ -94,7 +99,7 @@ we document the choice in `docs/methods/<method>.md`.
 | CPU share | `--cpus`, `--cpuset-cpus` | `cat /sys/fs/cgroup/cpu.max`, `cpuset.cpus.effective` |
 | Memory | `--memory` (+ `--memory-swap` = same) | `memory.max`, `memory.peak` |
 | Delay/jitter/loss | `tc qdisc replace dev eth0 root netem ...` | `ping` RTT/loss to server |
-| Bandwidth | tbf (child of netem, or root) | `iperf3` throughput to server |
+| Bandwidth | tbf (child of netem, or root) | `iperf3` **UDP** at 2× rate (checks the limiter, ±15 %); TCP throughput recorded for information |
 | Dropout | `docker pause`/`unpause`/`kill` + restart | server join/leave log |
 
 **Timeline file** (YAML): a list of `(t_seconds, target, action, params)` entries, fixed in

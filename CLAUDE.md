@@ -96,11 +96,24 @@ profile, so dev benchmarks are not representative.
    results directory, **plus the host profile and calibration it ran with**.
 8. Compared arms run on the **same host**, with the same power profile and the same calibration.
 
+## Workflow (from the planner)
+
+- At the end of every phase: append a dated section to `PROGRESS.md` (goal, what was
+  built, exact commands, measured numbers, what failed or was skipped, deviations, open
+  questions for the planner). Commit small result summaries, push, and report
+  "Phase N pushed" with the commit hash.
+- **Do not start the next phase until the user pastes its prompt.**
+- Tests: `docker run --rm -v "$PWD:/app" -w /app fl6g-torch:p1 python -m unittest discover -s tests -t .`
+- Experiments: `python3 -m emu.orchestrator configs/<file>.toml`. Never `docker run` FL
+  containers by hand for results.
+
 ## Repo conventions
 
-- `data/`, `results/`, `*.pt` and virtualenvs are git-ignored. Commit summaries such as
-  `docs/PHASE0_REPORT.md` and the per-host `results/phase0_<hostname>.json`
-  (`git add -f`), not raw run output.
+- `data/`, `*.pt` and virtualenvs are git-ignored. In `results/`, only small summaries
+  are tracked (summary/manifest/config/host_profile/partition JSON, eval.csv, plot.png,
+  top-level `phase0_*.json`; see `.gitignore`). Raw events, logs and datasets stay local.
+  Keep committed files under ~1 MB.
+- GitHub: private repo `HolyPerfume/fl6g`, branch `main`.
 - `research/` holds the literature matrix, paper PDFs and host inventories (read-only reference).
 - `archive/old-capstone.zip` is a frozen backup of the previous workspace. Don't edit it.
 - Commit after each completed step.
