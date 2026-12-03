@@ -1,0 +1,55 @@
+# Phase 3 (3f) tuning, dev laptop, label TUNING, eval on val, 1 seed, 600 s budget.
+# FedProx mu over the paper's grid; SCAFFOLD with eta_l = the FedAvg lr (checked for divergence).
+#   python3 -m emu.batch configs/batches/p3_tuning.toml --accept-warnings
+name = "p3_tuning"
+order_seed = 0
+
+[[cells]]
+id = "fedavg"
+config = "configs/p3/base.toml"
+seeds = [0]
+group = "stable-homogeneous-a0.1"
+
+[[cells]]
+id = "fedprox_mu0.001"
+config = "configs/p3/base.toml"
+seeds = [0]
+group = "stable-homogeneous-a0.1"
+[cells.set]
+"strategy.name" = "fedprox"
+"strategy.mu" = 0.001
+
+[[cells]]
+id = "fedprox_mu0.01"
+config = "configs/p3/base.toml"
+seeds = [0]
+group = "stable-homogeneous-a0.1"
+[cells.set]
+"strategy.name" = "fedprox"
+"strategy.mu" = 0.01
+
+[[cells]]
+id = "fedprox_mu0.1"
+config = "configs/p3/base.toml"
+seeds = [0]
+group = "stable-homogeneous-a0.1"
+[cells.set]
+"strategy.name" = "fedprox"
+"strategy.mu" = 0.1
+
+[[cells]]
+id = "fedprox_mu1"
+config = "configs/p3/base.toml"
+seeds = [0]
+group = "stable-homogeneous-a0.1"
+[cells.set]
+"strategy.name" = "fedprox"
+"strategy.mu" = 1.0
+
+[[cells]]
+id = "scaffold"
+config = "configs/p3/base.toml"
+seeds = [0]
+group = "stable-homogeneous-a0.1"
+[cells.set]
+"strategy.name" = "scaffold"

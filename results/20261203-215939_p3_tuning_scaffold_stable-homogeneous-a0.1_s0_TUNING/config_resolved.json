@@ -1,0 +1,40 @@
+{
+ "name": "p3_tuning_scaffold",
+ "seed": 0,
+ "model": "mcmahan_cnn",
+ "image": "fl6g-torch:p1",
+ "label": "TUNING",
+ "scenario": {
+  "network": "stable",
+  "system": "homogeneous",
+  "alpha": 0.1
+ },
+ "data": {
+  "val_size": 5000,
+  "split_seed": 0
+ },
+ "server": {
+  "memory": "1g",
+  "threads": 2,
+  "eval_set": "val",
+  "max_wall_s": 600,
+  "time_budget_s": 600,
+  "target_accuracy": 0.7,
+  "port": 7000
+ },
+ "strategy": {
+  "name": "scaffold",
+  "rounds": 1000,
+  "fraction": 1.0,
+  "min_clients": 2,
+  "round_timeout_s": "auto",
+  "client": {
+   "lr": 0.05,
+   "batch_size": 32,
+   "local_steps": 25
+  }
+ },
+ "client_defaults": {
+  "memory": "768m"
+ }
+}
