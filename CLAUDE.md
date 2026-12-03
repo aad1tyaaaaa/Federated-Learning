@@ -66,8 +66,14 @@ profile, so dev benchmarks are not representative.
   physical core when the host has enough cores.
 - Network: `tc netem` (delay/jitter/loss) and `tc tbf` (bandwidth) *inside* containers
   (`--cap-add NET_ADMIN`), so the host's interfaces are never touched.
-- Dynamics: a scheduler changes link conditions over time and uses
-  `docker pause/unpause/kill` for dropouts.
+- Dynamics: `emu/timeline.py` changes link conditions over time (explicit events, CSV
+  traces, seeded Gilbert-Elliott) and causes outages: sleep (`docker pause`), blackhole
+  (100 % loss both ways), crash (`docker kill` + `start`). Timelines are expanded to an
+  explicit event list before the run and saved; every event's planned vs applied time and
+  `tc` readback are logged.
+- Scenarios: one run = network preset (stable/moderate/harsh) + system preset
+  (homogeneous/mild/severe = slowdowns 1:1:1:1, 1:1:2:4, 1:2:4:8) + data preset (alpha) +
+  method + seed (`emu/presets.py`).
 
 ## FL engine
 
@@ -95,6 +101,10 @@ profile, so dev benchmarks are not representative.
 7. Every run saves its full resolved config + `git rev-parse HEAD` (+ dirty flag) into its
    results directory, **plus the host profile and calibration it ran with**.
 8. Compared arms run on the **same host**, with the same power profile and the same calibration.
+9. Non-smoke runs need a matching `calibration/<fingerprint>.json` (`python3 -m emu.calibrate`);
+   runs without one must say `smoke = true` and are labelled SMOKE.
+10. Tuning runs evaluate on the validation split (`eval_set = "val"`, 5,000 train images held
+    out with a fixed `split_seed`); reported runs use `eval_set = "test"`.
 
 ## Workflow (from the planner)
 
@@ -104,6 +114,7 @@ profile, so dev benchmarks are not representative.
   "Phase N pushed" with the commit hash.
 - **Do not start the next phase until the user pastes its prompt.**
 - Tests: `docker run --rm -v "$PWD:/app" -w /app fl6g-torch:p1 python -m unittest discover -s tests -t .`
+- Calibration (once per host / power profile / image): `python3 -m emu.calibrate`.
 - Experiments: `python3 -m emu.orchestrator configs/<file>.toml`. Never `docker run` FL
   containers by hand for results.
 
@@ -111,10 +122,12 @@ profile, so dev benchmarks are not representative.
 
 - `data/`, `*.pt` and virtualenvs are git-ignored. In `results/`, only small summaries
   are tracked (summary/manifest/config/host_profile/partition JSON, eval.csv, plot.png,
-  top-level `phase0_*.json`; see `.gitignore`). Raw events, logs and datasets stay local.
+  report.md, timeline.json/timeline_applied.jsonl, top-level `phase0_*.json`; see
+  `.gitignore`). `calibration/*.json` is tracked. Raw events, logs and datasets stay local.
   Keep committed files under ~1 MB.
 - GitHub: private team repo `aad1tyaaaaa/Federated-Learning`
   (https://github.com/aad1tyaaaaa/Federated-Learning), branch `main`.
 - `research/` holds the literature matrix, paper PDFs and host inventories (read-only reference).
 - `archive/old-capstone.zip` is a frozen backup of the previous workspace. Don't edit it.
-- Commit after each completed step.
+- Commit after each completed step. Repo-local git author: Vedang Rode
+  (`79353748+HolyPerfume@users.noreply.github.com`); never change global git config.

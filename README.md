@@ -33,7 +33,9 @@ hard-coded.
 - [x] Phase 0 (dev laptop): repo bootstrap, Docker + netem + cgroup verification, CPU benchmark
 - [ ] Phase 0 (target machine): `bash scripts/phase0_all.sh` once the PC is available
 - [x] Phase 1: FL engine + FedAvg on the emulated testbed (dev laptop smoke run)
-- [ ] Phase 2+: methods per challenge, experiments, report
+- [x] Phase 2: emulation layer: per-task timing, CPU calibration, timeline scheduler
+      (link changes, Gilbert-Elliott, sleep/blackhole/crash), scenario presets
+- [ ] Phase 3+: methods per challenge, experiments, report
 
 ## Running
 
@@ -43,9 +45,17 @@ docker build -t fl6g-torch:p1 -f docker/torch-cpu.Dockerfile docker
 bash scripts/get_fmnist.sh
 # tests (inside the image; the link/orchestrator tests also run on the host)
 docker run --rm -v "$PWD:/app" -w /app fl6g-torch:p1 python -m unittest discover -s tests -t .
-# one experiment -> results/<timestamp>_<name>_s<seed>/
-python3 -m emu.orchestrator configs/phase1_fedavg_smoke.toml [--seed N] [--accept-warnings]
+# once per host / power profile / image: CPU quotas for the device profiles 1x 2x 4x 8x
+python3 -m emu.calibrate [--accept-warnings]      # -> calibration/<fingerprint>.json
+# one experiment = scenario presets (network, system, data) + method + seed
+#   -> results/<timestamp>_<name>_<network>-<system>-a<alpha>_s<seed>/ (report.md, plot.png, ...)
+python3 -m emu.orchestrator configs/phase2_stable_mild_a0.5.toml [--seed N] [--accept-warnings]
 ```
+
+Presets (`emu/presets.py`): network `stable | moderate | harsh`, system
+`homogeneous | mild | severe` (target slowdowns 1:1:1:1, 1:1:2:4, 1:2:4:8), data
+alpha `100 | 0.5 | 0.1`. A config without calibration must say `smoke = true` and is
+labelled SMOKE.
 
 ## Layout
 
@@ -55,7 +65,9 @@ docs/                   architecture, reports
 research/               literature matrix, host inventories, papers
 archive/                frozen backup of the previous workspace
 fl/                     FL engine: protocol, server, client, strategies/, data, train, plot
-emu/                    host side: host_profile (placement), links (tc), orchestrator
+emu/                    host side: host_profile (placement), calibrate, presets, links (tc),
+                        timeline (scheduler), runlength (round-time model), orchestrator, report
+calibration/            per-host CPU calibrations (<fingerprint>.json, tracked)
 configs/                experiment TOML files
 tests/                  unittest suite
 scripts/                environment checks and benchmarks (run with bash/python3)

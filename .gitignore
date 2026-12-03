@@ -13,6 +13,9 @@ results/**
 !results/**/server_config.json
 !results/**/host_profile.json
 !results/**/plot.png
+!results/**/report.md
+!results/**/timeline.json
+!results/**/timeline_applied.jsonl
 *.pt
 *.pth
 *.ckpt

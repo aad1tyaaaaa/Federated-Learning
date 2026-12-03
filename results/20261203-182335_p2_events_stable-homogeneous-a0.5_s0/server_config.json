@@ -1,0 +1,33 @@
+{
+ "run_id": "20261203-182335_p2_events_stable-homogeneous-a0.5_s0",
+ "seed": 0,
+ "model": "mcmahan_cnn",
+ "listen": "0.0.0.0:7000",
+ "min_clients": 4,
+ "start_file": "/out/control/start",
+ "max_wall_s": 900,
+ "out_dir": "/out",
+ "strategy": {
+  "name": "fedavg",
+  "rounds": 14,
+  "fraction": 1.0,
+  "min_clients": 2,
+  "round_timeout_s": 41.8,
+  "client": {
+   "lr": 0.05,
+   "batch_size": 32,
+   "local_steps": 20
+  }
+ },
+ "eval_set": "val",
+ "eval_every_versions": 1,
+ "eval_min_interval_s": 0,
+ "hb_interval_s": 2.0,
+ "hb_timeout_s": 20.0,
+ "eval": {
+  "raw_dir": "/data/fashion-mnist",
+  "val_path": "/data/splits/fmnist_val5000_s0.npz",
+  "samples": 2000,
+  "threads": 2
+ }
+}

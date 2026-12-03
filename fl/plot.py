@@ -41,6 +41,34 @@ def label(run):
         return os.path.basename(os.path.normpath(run))
 
 
+def shade_outages(run, ax, t_end):
+    """Applied timeline events (orchestrator runs only), drawn behind the task bars.
+    Times are relative to the start signal, which precedes the server's t=0 by <0.2 s."""
+    p = os.path.join(run, "timeline_applied.jsonl")
+    if not os.path.exists(p):
+        return
+    recs = [json.loads(l) for l in open(p)]
+    recs = sorted((r for r in recs if "t_applied_end" in r), key=lambda r: r["t_applied_end"])
+    pairs = {"pause": ("unpause", "tab:purple"), "blackhole_on": ("blackhole_off", "black"),
+             "kill": ("start", "tab:red")}
+    open_: dict = {}
+    for r in recs:
+        k, c, t = r["kind"], r["cid"], r["t_applied_end"]
+        if k in pairs:
+            open_[(c, pairs[k][0])] = (t, pairs[k][1])
+        elif (c, k) in open_:
+            t0, col = open_.pop((c, k))
+            ax.barh(c, t - t0, left=t0, height=0.95, color=col, alpha=0.18, zorder=0)
+        if k == "link" and r.get("ge_state"):
+            if r["ge_state"] == "bad":
+                open_[(c, "ge")] = (t, "gold")
+            elif (c, "ge") in open_:
+                t0, col = open_.pop((c, "ge"))
+                ax.barh(c, t - t0, left=t0, height=0.95, color=col, alpha=0.25, zorder=0)
+    for (c, _), (t0, col) in open_.items():
+        ax.barh(c, max(t_end - t0, 0), left=t0, height=0.95, color=col, alpha=0.2, zorder=0)
+
+
 def single(run, out):
     t, v, acc = read_eval(run)
     ev = read_events(run)
@@ -62,8 +90,10 @@ def single(run, out):
     for e in ev:
         if e["ev"] == "commit":
             ax[2].axvline(e["t"], color="k", lw=0.5, alpha=0.3)
+    shade_outages(run, ax[2], t_end=max([e["t"] for e in ev if e.get("t") is not None] or [0]))
     ax[2].set(xlabel="wall-clock time (s)", ylabel="client", title="tasks: blue=accepted, red=rejected, "
-              "orange=expired, grey=cancelled; lines=commits")
+              "orange=expired, grey=cancelled; lines=commits\nshaded: sleep (purple), blackhole (black), "
+              "crash (red), bad channel state (yellow)")
     ax[2].invert_yaxis()
     fig.tight_layout()
     fig.savefig(out, dpi=110)

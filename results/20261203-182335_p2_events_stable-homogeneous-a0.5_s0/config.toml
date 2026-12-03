@@ -1,0 +1,48 @@
+# Phase 2 check of the timeline on real containers: one of each event kind, short FedAvg.
+#   python3 -m emu.orchestrator configs/phase2_events_check.toml --accept-warnings
+# c0: link change at 20 s and back at 70 s; c1: sleep 30 s; c2: blackhole 30 s; c3: crash
+# (kill) with restart after 10 s. Outages > hb_timeout (20 s) disconnect the client.
+name = "p2_events"
+seed = 0
+model = "mcmahan_cnn"
+image = "fl6g-torch:p1"
+
+[scenario]
+network = "stable"
+system = "homogeneous"
+alpha = 0.5
+
+[data]
+val_size = 5000
+split_seed = 0
+
+[server]
+memory = "1g"
+threads = 2
+eval_set = "val"
+max_wall_s = 900
+eval_samples = 2000
+
+[strategy]
+name = "fedavg"
+rounds = 14
+fraction = 1.0
+min_clients = 2
+round_timeout_s = "auto"
+
+[strategy.client]
+lr = 0.05
+batch_size = 32
+local_steps = 20
+
+[client_defaults]
+memory = "768m"
+
+[timeline]
+events = [
+  { t = 20, cid = 0, action = "link", up = { delay_ms = 30, rate_mbit = 20 }, down = { delay_ms = 30, rate_mbit = 20 } },
+  { t = 25, cid = 1, action = "sleep", duration_s = 30 },
+  { t = 30, cid = 2, action = "blackhole", duration_s = 30 },
+  { t = 35, cid = 3, action = "crash", down_s = 10 },
+  { t = 70, cid = 0, action = "link", up = { delay_ms = 5, rate_mbit = 100 }, down = { delay_ms = 5, rate_mbit = 100 } },
+]

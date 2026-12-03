@@ -15,7 +15,7 @@ come from `scripts/host_profile.py` and per-host calibration.
 | RAM | 8 GB with ≥ 3.5 GB available | 16 GB | dev measurement: ~0.55 GB peak per client process → ~2.75 GB for 4 clients + server, plus OS |
 | Disk | 5 GB free on the root FS | 10 GB | torch-cpu image is 1.5 GB; dataset 30 MB; results grow per run |
 | Kernel modules | `sch_netem`, `sch_tbf` (=m or =y) | + `ifb` | link emulation |
-| Power | on AC | on AC, fixed performance profile | CPU frequency scaling changes what a quota is worth (Phase 0 §5c) |
+| Power | on AC | on AC, fixed performance profile | CPU frequency scaling changes what a quota is worth (Phase 0 §5c; on the dev laptop's power-saver profile a quota of 0.8 sometimes drops the clock from 2.3 to 1.0 GHz) |
 | Network | internet for the first setup only | – | pulls images, pip wheels and the dataset; experiments are offline |
 
 Windows or macOS targets are **not supported** as-is. If the target machine ends up
@@ -65,9 +65,12 @@ prints pass/fail checks plus warnings. Exit code 0 means every required check pa
    - `echo 100 | sudo tee /sys/devices/system/cpu/intel_pstate/min_perf_pct` (intel_pstate) /
      `sudo cpupower frequency-set -g performance` (acpi-cpufreq, amd-pstate).
    Keep turbo in the same state for every arm.
-3. Re-run calibration (Phase 1: `scripts/calibrate.py`) whenever the host, power profile,
-   Docker version or image changes. Until it exists, `bash scripts/phase0_bench.sh` reports
-   the relative speeds of the provisional quotas.
+3. Calibrate the CPU quotas on this host, with the frequency setup from step 2 active:
+   `python3 -m emu.calibrate` (~10 min; add `--accept-warnings` if the placement warns).
+   It writes `calibration/<fingerprint>.json`. The fingerprint covers host, power settings,
+   image, cpusets and workload, so any change there means a new calibration; non-smoke
+   runs refuse to start without a matching one. Commit the file. Check its `presets.*.ok`
+   (every system preset within 5 % of its target slowdowns) and `warnings`.
 4. Check `results/phase0_<hostname>.json` → `frequency_stable: true`, `memory.fits: true`.
 
 ## 4. What to send back once the target machine is known

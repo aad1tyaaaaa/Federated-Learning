@@ -1,0 +1,37 @@
+# Phase 2 smoke run 2: FedAvg, network=harsh, system=severe (1:2:4:8), Dirichlet alpha 0.1.
+#   python3 -m emu.orchestrator configs/phase2_harsh_severe_a0.1.toml --accept-warnings
+name = "p2_fedavg"
+seed = 0
+model = "mcmahan_cnn"
+image = "fl6g-torch:p1"
+
+[scenario]
+network = "harsh"
+system = "severe"
+alpha = 0.1
+
+[data]
+val_size = 5000        # stratified hold-out from the train set (fixed split_seed)
+split_seed = 0
+
+[server]
+memory = "1g"
+threads = 2
+eval_set = "val"       # smoke/tuning: validation set; reported runs use "test"
+max_wall_s = 3000
+port = 7000
+
+[strategy]
+name = "fedavg"
+rounds = 12
+fraction = 1.0
+min_clients = 2
+round_timeout_s = "auto"   # 3x the healthy round time predicted from the calibration
+
+[strategy.client]
+lr = 0.05
+batch_size = 32
+local_steps = 50
+
+[client_defaults]
+memory = "768m"

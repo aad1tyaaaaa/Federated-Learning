@@ -1,33 +1,49 @@
 """Run one FL experiment on the emulated testbed (host side, stdlib only).
 
-  python3 -m emu.orchestrator configs/phase1_fedavg_smoke.toml [--seed N] [--accept-warnings]
+  python3 -m emu.orchestrator configs/<file>.toml [--seed N] [--accept-warnings]
 
-Steps: host profile + placement -> data shards -> bridge network -> server + client
-containers (cgroup limits from the placement and config) -> link shaping inside each client
--> verification (cgroup readback, ping, iperf3) -> start gate -> wait -> logs, manifest,
-plots -> cleanup. Every run writes results/<run_id>/ with the resolved config, git commit,
-host profile, verified manifest, events, eval curve and summary.
+Steps: host profile + placement -> calibration lookup -> data shards (+ validation split)
+-> bridge network -> server + client containers -> link shaping inside each client ->
+verification (ping/iperf3 at full CPU, then CPU quotas + cgroup readback) -> expanded
+timeline saved -> start gate + timeline runner -> wait -> logs, manifest, plot, report ->
+cleanup. Every run writes results/<run_id>/ with the resolved config, git commit, host
+profile, calibration, verified manifest, timeline (planned and applied), events, eval curve,
+summary and a short report.md.
 
-Hardware is never hard-coded. Cpusets come from emu/host_profile.placement(). Per-client
-CPU quotas come from `cpus` in the config, or `speed` (provisional, uncalibrated) until
-calibration exists.
+A run is one scenario (network, system, data presets; see emu/presets.py) + method + seed:
+
+  [scenario]
+  network = "stable"        # stable | moderate | harsh
+  system  = "mild"          # homogeneous | mild | severe (target slowdowns 1:1:1:1, 1:1:2:4, 1:2:4:8)
+  alpha   = 0.5             # Dirichlet alpha: 100 | 0.5 | 0.1
+
+Hardware is never hard-coded. Cpusets come from emu/host_profile.placement(); quotas come
+from calibration/<fingerprint>.json for the system preset. A run without a matching
+calibration refuses to start unless the config says `smoke = true`; it then uses `speed`
+directly as the quota and is labelled SMOKE everywhere.
 """
 from __future__ import annotations
 
 import argparse
+import copy
 import datetime as dt
+import hashlib
 import json
 import os
 import re
 import shutil
+import statistics
 import subprocess
 import sys
 import time
 import tomllib
 
-from . import host_profile, links
+from . import calibrate, host_profile, links, presets, runlength, timeline
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# stated tolerance: an event is on time if its command finished within 1 s of the planned
+# time (2 s for `start`: restarting a container alone takes ~1 s, measured 1.03 s)
+EVENT_TOLERANCE_S = {"default": 1.0, "start": 2.0}
 
 
 class OrchestratorError(Exception):
@@ -66,22 +82,69 @@ def ping_stats(text: str) -> dict:
     return out
 
 
+def netem_seed(seed: int, cid: int, direction: str) -> int:
+    """Seed for netem's loss/jitter PRNG: identical across paired arms (same run seed)."""
+    return int.from_bytes(hashlib.sha256(f"netem:{seed}:{cid}:{direction}".encode()).digest()[:4], "big")
+
+
+def seeded(spec: dict | None, seed: int) -> dict:
+    spec = dict(spec or {})
+    if spec.get("loss_pct") or spec.get("jitter_ms"):
+        spec["seed"] = seed
+    return spec
+
+
+def model_bytes(model: str) -> int:
+    if model != "mcmahan_cnn":
+        raise OrchestratorError(f"unknown model size for {model}")
+    return 6_653_480  # McMahan CNN, 1,663,370 fp32 parameters (fl/models.py)
+
+
 class Run:
     def __init__(self, cfg: dict, args):
         self.cfg, self.args = cfg, args
         self.seed = int(args.seed if args.seed is not None else cfg.get("seed", 0))
+        self.data_seed = int(cfg.get("data_seed", self.seed))
         self.name = cfg["name"]
+        self.smoke = bool(cfg.get("smoke", False))
+        self.scenario = cfg.get("scenario")
         stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
-        self.run_id = f"{stamp}_{self.name}_s{self.seed}"
+        tag = ""
+        if self.scenario:
+            sc = self.scenario
+            tag = f"_{sc['network']}-{sc['system']}-a{presets.alpha(sc['alpha']):g}"
+        self.run_id = f"{stamp}_{self.name}{tag}_s{self.seed}" + ("_SMOKE" if self.smoke else "")
         self.out = os.path.join(REPO, "results", self.run_id)
         self.tag = f"fl6g-{stamp[-6:]}"
         self.net = f"{self.tag}-net"
         self.server = f"{self.tag}-server"
         self.image = cfg.get("image", "fl6g-torch:p1")
-        self.clients_cfg = cfg["clients"]
+        self.clients_cfg = self.resolve_clients()
         self.n = len(self.clients_cfg)
-        self.manifest: dict = {"run_id": self.run_id, "warnings": []}
+        self.manifest: dict = {"run_id": self.run_id, "label": "SMOKE" if self.smoke else "calibrated",
+                               "seed": self.seed, "data_seed": self.data_seed, "scenario": self.scenario,
+                               "warnings": []}
         self.containers: list[str] = []
+        self.runner = None
+
+    # ---- configuration --------------------------------------------------------------------------
+    def resolve_clients(self) -> list[dict]:
+        """Client rows from the scenario presets (or explicit [[clients]] without a scenario)."""
+        defaults = self.cfg.get("client_defaults", {})
+        if not self.scenario:
+            return [dict(defaults, **c) for c in self.cfg["clients"]]
+        if self.cfg.get("clients"):
+            raise OrchestratorError("use either [scenario] or [[clients]], not both")
+        n = int(self.scenario.get("clients", 4))
+        base, _ = presets.network(self.scenario["network"], n)
+        slows = presets.system(self.scenario["system"], n)
+        return [dict(defaults, slowdown=s, speed=1.0 / s, up=up, down=down)
+                for s, (up, down) in zip(slows, base)]
+
+    def alpha(self) -> float:
+        if self.scenario:
+            return presets.alpha(self.scenario["alpha"])
+        return float(self.cfg.get("data", {}).get("alpha", 0.5))
 
     def log(self, msg):
         print(f"[{dt.datetime.now().strftime('%H:%M:%S')}] {msg}", flush=True)
@@ -106,33 +169,116 @@ class Run:
         self.manifest["cpufreq"] = cf
         if cf.get("power_profile") not in (None, "performance") or cf.get("epp") in ("power", "balance_power"):
             self.manifest["warnings"].append(
-                f"CPU power profile {cf.get('power_profile')}/epp {cf.get('epp')}: quotas are not "
-                "comparable to runs under another profile (see docs/TARGET_HOST.md)")
-        self.manifest["image"] = {"name": self.image, "id": sh(["docker", "image", "inspect", "-f", "{{.Id}}", self.image]).stdout.strip()}
+                f"CPU power profile {cf.get('power_profile')}/epp {cf.get('epp')}: not a fixed-frequency "
+                "setup (see docs/TARGET_HOST.md); results are only comparable to runs with the same profile")
+        image_id = sh(["docker", "image", "inspect", "-f", "{{.Id}}", self.image]).stdout.strip()
+        self.manifest["image"] = {"name": self.image, "id": image_id}
+        c = self.cfg["strategy"].get("client", {})
+        ident = calibrate.identity(prof, image_id, placement["clients_cpuset"], self.cfg.get("model", "mcmahan_cnn"),
+                                   int(c.get("batch_size", 32)), int(self.clients_cfg[0].get("threads", 1)))
+        fp = calibrate.fingerprint(ident)
+        cal = calibrate.load(fp)
+        self.calibration = None
+        if cal is None:
+            msg = (f"no calibration for this host/power profile/image/workload (fingerprint {fp}); "
+                   f"run: python3 -m emu.calibrate --accept-warnings")
+            if not self.smoke:
+                raise OrchestratorError(msg + "\n  (or set smoke = true for an uncalibrated SMOKE run)")
+            self.manifest["warnings"].append("SMOKE run: " + msg)
+            self.manifest["calibration"] = {"fingerprint": fp, "found": False}
+        else:
+            shutil.copy(calibrate.cal_path(fp), os.path.join(self.out, "calibration.json"))
+            self.calibration = cal
+            self.manifest["calibration"] = {"fingerprint": fp, "found": True, "created": cal["created"],
+                                            "file": os.path.relpath(calibrate.cal_path(fp), REPO),
+                                            "t_ref_ms": cal["t_ref_ms"]}
+        self.resolve_quotas()
 
-    def shards(self) -> str:
+    def resolve_quotas(self):
+        sysname = (self.scenario or {}).get("system")
+        cal = self.calibration
+        if cal is not None and sysname:
+            p = cal["presets"].get(sysname)
+            if p is None:
+                raise OrchestratorError(f"calibration has no preset {sysname!r}")
+            if not p["ok"]:
+                self.manifest["warnings"].append(f"calibration preset {sysname} outside tolerance: {p['error_pct']} %")
+            for c, q, t, e in zip(self.clients_cfg, p["quotas"], p["step_ms"], p["error_pct"]):
+                c["cpus"], c["cpus_source"], c["step_ms"] = float(q), f"calibration:{sysname}", float(t)
+                c["calib_error_pct"] = e
+            self.manifest["calibration"].update(preset=sysname, tolerance=cal["params"]["tolerance"], quotas=p["quotas"], step_ms=p["step_ms"],
+                                                achieved=p["achieved"], error_pct=p["error_pct"])
+        else:
+            if not self.smoke and cal is None:
+                raise OrchestratorError("non-smoke runs need a calibration")
+            if cal is not None and not sysname:
+                raise OrchestratorError("calibrated runs need [scenario] system = ... to pick quotas")
+            for c in self.clients_cfg:
+                q = c.get("cpus", c.get("speed"))
+                if q is None:
+                    raise OrchestratorError("client needs `cpus` or `speed`")
+                c["cpus"], c["cpus_source"] = float(q), "speed (uncalibrated, SMOKE)"
+
+    def shards(self) -> dict:
         d = self.cfg.get("data", {})
-        alpha, n = float(d.get("alpha", 0.5)), self.n
-        rel = f"shards/fmnist_K{n}_a{alpha:g}_s{self.seed}"
-        if not os.path.exists(os.path.join(REPO, "data", rel, "partition.json")):
+        alpha, n = self.alpha(), self.n
+        val_size, split_seed = int(d.get("val_size", 5000)), int(d.get("split_seed", 0))
+        root = os.path.join(REPO, "data", "shards")
+        if val_size:
+            rel = f"fmnist_K{n}_a{alpha:g}_d{self.data_seed}_val{val_size}s{split_seed}"
+        else:
+            rel = f"fmnist_K{n}_a{alpha:g}_s{self.data_seed}"
+        if not os.path.exists(os.path.join(root, rel, "partition.json")):
             self.log(f"making shards {rel}")
             sh(["docker", "run", "--rm", "-v", f"{REPO}:/app:ro", "-v", f"{REPO}/data:/data", "-w", "/app",
                 self.image, "python", "-m", "fl.data", "make-shards", "--clients", str(n),
-                "--alpha", str(alpha), "--seed", str(self.seed)])
-        with open(os.path.join(REPO, "data", rel, "partition.json")) as f:
+                "--alpha", str(alpha), "--data-seed", str(self.data_seed), "--val-size", str(val_size),
+                "--split-seed", str(split_seed)])
+        with open(os.path.join(root, rel, "partition.json")) as f:
             part = json.load(f)
         self.write("partition.json", part)
-        return "/data/" + rel
+        self.manifest["data"] = {"alpha": alpha, "data_seed": self.data_seed, "val_size": val_size,
+                                 "split_seed": split_seed, "shards": "data/shards/" + rel, "val": part.get("val")}
+        return {"dir": "/data/shards/" + rel,
+                "val_path": "/data/" + part["val"]["path"] if part.get("val") else None}
 
-    def server_config(self) -> dict:
+    def server_config(self, data: dict) -> dict:
         s = self.cfg.get("server", {})
-        strat = dict(self.cfg["strategy"])
+        strat = copy.deepcopy(self.cfg["strategy"])
+        eval_set = s.get("eval_set", "val")
+        if eval_set == "val" and not data["val_path"]:
+            raise OrchestratorError("eval_set = 'val' needs data.val_size > 0")
+        if strat.get("round_timeout_s") == "auto":
+            strat["round_timeout_s"] = self.auto_timeout(strat)
+        self.manifest["eval_set"] = eval_set
+        self.manifest["round_timeout_s"] = strat.get("round_timeout_s")
         return {"run_id": self.run_id, "seed": self.seed, "model": self.cfg.get("model", "mcmahan_cnn"),
                 "listen": f"0.0.0.0:{s.get('port', 7000)}", "min_clients": self.n,
                 "start_file": "/out/control/start", "max_wall_s": s.get("max_wall_s", 3600),
-                "out_dir": "/out", "strategy": strat,
-                "eval": {"raw_dir": "/data/fashion-mnist", "samples": s.get("eval_samples", 10000),
-                         "threads": s.get("threads", 2)}}
+                "out_dir": "/out", "strategy": strat, "eval_set": eval_set,
+                "eval_every_versions": s.get("eval_every_versions", 1),
+                "eval_min_interval_s": s.get("eval_min_interval_s", 0),
+                "hb_interval_s": s.get("hb_interval_s", 2.0), "hb_timeout_s": s.get("hb_timeout_s", 20.0),
+                "eval": {"raw_dir": "/data/fashion-mnist", "val_path": data["val_path"],
+                         "samples": s.get("eval_samples"), "threads": s.get("threads", 2)}}
+
+    def predicted_round(self, strat: dict) -> dict | None:
+        steps = [c.get("step_ms") for c in self.clients_cfg]
+        if None in steps:
+            return None
+        K = int(strat.get("client", {}).get("local_steps", 50))
+        return runlength.predict_round(steps, K, model_bytes(self.cfg.get("model", "mcmahan_cnn")),
+                                       [(c.get("up"), c.get("down")) for c in self.clients_cfg])
+
+    def auto_timeout(self, strat: dict) -> float:
+        """Planner default: 3x the healthy round time predicted from the calibration."""
+        pred = self.predicted_round(strat)
+        if pred is None:
+            fallback = float(self.cfg.get("server", {}).get("smoke_round_timeout_s", 300))
+            self.manifest["warnings"].append(f"round_timeout_s=auto without calibration: using {fallback} s")
+            return fallback
+        self.manifest["predicted_round"] = pred
+        return round(3 * pred["round_s"], 1)
 
     # ---- containers -------------------------------------------------------------------------
     def common(self, mem: str) -> list[str]:
@@ -140,9 +286,9 @@ class Run:
                 "-v", f"{REPO}:/app:ro", "-v", f"{REPO}/data:/data:ro", "-w", "/app",
                 "--label", f"fl6g.run={self.run_id}"]
 
-    def start_containers(self, shard_dir: str):
+    def start_containers(self, data: dict):
         sh(["docker", "network", "create", self.net])
-        scfg = self.server_config()
+        scfg = self.server_config(data)
         self.write("server_config.json", scfg)
         s = self.cfg.get("server", {})
         mem = s.get("memory", "1g")
@@ -154,33 +300,37 @@ class Run:
         self.client_rows = []
         for i, c in enumerate(self.clients_cfg):
             name = f"{self.tag}-c{i}"
-            cpus = c.get("cpus", c.get("speed"))
-            if cpus is None:
-                raise OrchestratorError(f"client {i}: set `cpus` or `speed`")
             mem = c.get("memory", "768m")
             cpuset = self.placement["clients_cpuset"][i]
             self.containers.append(name)
+            # Start at a full core: link verification (iperf3) must not be CPU-bound. The
+            # calibrated quota is applied (and read back) right after the link checks.
             sh(["docker", "run", "-d", "--name", name, *self.common(mem), "--cap-add", "NET_ADMIN",
-                "--cpuset-cpus", cpuset, "--cpus", str(cpus),
+                "--cpuset-cpus", cpuset, *calibrate.cpu_args(1.0),
                 self.image, "python", "-m", "fl.client", "--server", f"{self.server}:{port}",
-                "--cid", str(i), "--shard", f"{shard_dir}/client_{i}.npz",
-                "--model", self.cfg.get("model", "mcmahan_cnn"), "--threads", str(c.get("threads", 1))])
-            self.client_rows.append({"cid": i, "container": name, "cpuset": cpuset, "cpus": float(cpus),
-                                     "cpus_source": "cpus" if "cpus" in c else "speed (uncalibrated)",
-                                     "memory": mem, "up": c.get("up"), "down": c.get("down"),
-                                     "link": links.describe(c.get("up"), c.get("down"))})
-        if any(r["cpus_source"] != "cpus" for r in self.client_rows):
-            self.manifest["warnings"].append("CPU quotas taken from `speed` without calibration")
+                "--cid", str(i), "--shard", f"{data['dir']}/client_{i}.npz",
+                "--model", self.cfg.get("model", "mcmahan_cnn"), "--threads", str(c.get("threads", 1)),
+                "--hb-interval", str(scfg["hb_interval_s"]), "--hb-timeout", str(scfg["hb_timeout_s"])])
+            up = seeded(c.get("up"), netem_seed(self.seed, i, "up"))
+            down = seeded(c.get("down"), netem_seed(self.seed, i, "down"))
+            self.client_rows.append({"cid": i, "container": name, "cpuset": cpuset, "cpus": c["cpus"],
+                                     "cpus_source": c["cpus_source"], "slowdown": c.get("slowdown"),
+                                     "step_ms_calibrated": c.get("step_ms"),
+                                     "calib_error_pct": c.get("calib_error_pct"),
+                                     "memory": mem, "up": up, "down": down, "link": links.describe(up, down)})
+        if self.smoke:
+            self.manifest["warnings"].append("SMOKE: CPU quotas taken from `speed` without calibration")
 
     def apply_links(self):
+        backend = timeline.DockerBackend(sh)
         for r in self.client_rows:
-            for cmd in links.setup_ifb_cmds():
-                dexec(r["container"], cmd)
-            for cmd in links.link_cmds(r["up"], r["down"]):
-                res = sh(["docker", "exec", r["container"], *cmd], check=False)
-                if res.returncode != 0 and cmd[2] != "del":
-                    raise OrchestratorError(f"{r['container']}: {' '.join(cmd)}: {res.stderr}")
-            r["qdisc"] = dexec(r["container"], ["tc", "qdisc", "show"]).strip().splitlines()
+            ok, err, rb = backend.tc(r["container"], links.setup_ifb_cmds() + links.link_cmds(r["up"], r["down"]))
+            if not ok:
+                raise OrchestratorError(f"{r['container']}: link setup failed: {err}")
+            r["qdisc_readback"] = rb
+            if not (links.readback_matches(r["up"], rb.get("eth0") or {}) and
+                    links.readback_matches(r["down"], rb.get("ifb0") or {})):
+                raise OrchestratorError(f"{r['container']}: tc readback {rb} != {r['up']}/{r['down']}")
 
     def verify(self):
         """Read back what was actually applied; fail the run if it doesn't match."""
@@ -189,19 +339,12 @@ class Run:
         failures = []
         for r in self.client_rows:
             c = r["container"]
-            cg = {f: dexec(c, ["cat", f"/sys/fs/cgroup/{f}"]).strip()
-                  for f in ("cpu.max", "memory.max", "memory.swap.max", "cpuset.cpus.effective")}
-            r["cgroup"] = cg
-            quota, period = cg["cpu.max"].split()
-            if abs(int(quota) / int(period) - r["cpus"]) > 1e-3:
-                failures.append(f"c{r['cid']} cpu.max {cg['cpu.max']} != {r['cpus']}")
-            if cg["cpuset.cpus.effective"] != r["cpuset"]:
-                failures.append(f"c{r['cid']} cpuset {cg['cpuset.cpus.effective']} != {r['cpuset']}")
             r["ping"] = ping_stats(dexec(c, ["ping", "-q", "-c", "20", "-i", "0.1", self.server], check=False))
             exp = links.expected_rtt_ms(r["up"], r["down"])
             r["rtt_expected_ms"] = exp
             got = r["ping"].get("rtt_avg_ms")
-            if got is None or abs(got - exp) > max(3.0, 0.1 * exp) + 1.0:
+            jit = (r["up"] or {}).get("jitter_ms", 0) + (r["down"] or {}).get("jitter_ms", 0)
+            if got is None or abs(got - exp) > max(3.0, 0.1 * exp) + 1.0 + jit:
                 failures.append(f"c{r['cid']} RTT {got} ms, expected ~{exp} ms")
             for direction, spec, flag in (("up", r["up"], []), ("down", r["down"], ["-R"])):
                 rate = (spec or {}).get("rate_mbit")
@@ -218,10 +361,26 @@ class Run:
                     failures.append(f"c{r['cid']} {direction} UDP {udp} Mbit/s, expected ~{expect:.2f}")
                 # Info only: what TCP (and hence model transfers) actually gets on this link.
                 r[f"tcp_{direction}_mbps"] = self._iperf(c, flag)
-            self.log(f"c{r['cid']} cpuset={r['cpuset']} cpus={r['cpus']} {r['link']} rtt={got}ms "
+            self.log(f"c{r['cid']} cpuset={r['cpuset']} {r['link']} rtt={got}ms "
                      f"udp up/down={r.get('udp_up_mbps')}/{r.get('udp_down_mbps')} "
                      f"tcp up/down={r.get('tcp_up_mbps')}/{r.get('tcp_down_mbps')} Mbit/s")
         dexec(self.server, ["pkill", "iperf3"], check=False)
+        # CPU quotas now, then read every cgroup limit back
+        for r in self.client_rows:
+            sh(["docker", "update", *calibrate.cpu_args(r["cpus"]), r["container"]])
+        for r in self.client_rows:
+            c = r["container"]
+            cg = {f: dexec(c, ["cat", f"/sys/fs/cgroup/{f}"]).strip()
+                  for f in ("cpu.max", "memory.max", "memory.swap.max", "cpuset.cpus.effective")}
+            r["cgroup"] = cg
+            quota, period = cg["cpu.max"].split()
+            if int(quota) != calibrate.quota_us(r["cpus"]) or int(period) != calibrate.CPU_PERIOD_US:
+                failures.append(f"c{r['cid']} cpu.max {cg['cpu.max']} != {r['cpus']}")
+            if cg["cpuset.cpus.effective"] != r["cpuset"]:
+                failures.append(f"c{r['cid']} cpuset {cg['cpuset.cpus.effective']} != {r['cpuset']}")
+            if cg["memory.swap.max"] != "0":
+                failures.append(f"c{r['cid']} memory.swap.max {cg['memory.swap.max']} != 0")
+            self.log(f"c{r['cid']} cpu.max={cg['cpu.max']} (slowdown {r['slowdown']}, {r['cpus_source']})")
         scg = {f: dexec(self.server, ["cat", f"/sys/fs/cgroup/{f}"]).strip()
                for f in ("cpu.max", "memory.max", "cpuset.cpus.effective")}
         self.manifest["server"] = {"container": self.server, "cpuset": self.placement["server_cpuset"], "cgroup": scg}
@@ -241,27 +400,83 @@ class Run:
         except (ValueError, KeyError, TypeError):
             return None
 
-    def go_and_wait(self):
+    # ---- timeline ---------------------------------------------------------------------------
+    def build_timeline(self) -> dict:
+        tl: dict = {}
+        if self.scenario:
+            _, tl = presets.network(self.scenario["network"], self.n)
+        extra = self.cfg.get("timeline", {})
+        tl = {"gilbert_elliott": tl.get("gilbert_elliott", []) + extra.get("gilbert_elliott", []),
+              "events": tl.get("events", []) + extra.get("events", []), "trace": extra.get("trace")}
+        if tl["trace"]:
+            tl["trace"] = os.path.join(REPO, tl["trace"])
+        base = {r["cid"]: (r["up"], r["down"]) for r in self.client_rows}
+        horizon = float(self.cfg.get("server", {}).get("max_wall_s", 3600))
+        tseed = int(extra.get("seed", self.seed))
+        exp = timeline.expand(tl, base, tseed, horizon)
+        for e in exp["events"]:  # loss/jitter PRNG seeds for timeline links too (paired runs)
+            if e["kind"] == "link":
+                e["up"] = seeded(e["up"], netem_seed(self.seed, e["cid"], f"up:{e['id']}"))
+                e["down"] = seeded(e["down"], netem_seed(self.seed, e["cid"], f"down:{e['id']}"))
+        exp["config"] = {k: v for k, v in tl.items() if v}
+        self.write("timeline.json", exp)
+        self.manifest["timeline"] = {"sha256": exp["sha256"], "n_events": len(exp["events"]),
+                                     "seed": tseed, "tolerance_s": EVENT_TOLERANCE_S}
+        return exp
+
+    def go_and_wait(self, tl: dict):
+        containers = {r["cid"]: r["container"] for r in self.client_rows}
+        base = {r["cid"]: (r["up"], r["down"]) for r in self.client_rows}
+        t0 = time.monotonic()
         open(os.path.join(self.out, "control", "start"), "w").close()
         self.manifest["start_signal_unix"] = time.time()
-        self.log("start signal sent; waiting for server")
+        if tl["events"]:
+            self.runner = timeline.Runner(tl, containers, base, timeline.DockerBackend(sh), t0,
+                                          log_path=os.path.join(self.out, "timeline_applied.jsonl"),
+                                          on_log=self._log_event)
+            self.runner.start()
+        self.log(f"start signal sent ({len(tl['events'])} timeline events); waiting for server")
         limit = float(self.cfg.get("server", {}).get("max_wall_s", 3600)) + 120
-        t0 = time.time()
-        while time.time() - t0 < limit:
-            state = sh(["docker", "inspect", "-f", "{{.State.Status}} {{.State.ExitCode}}", self.server]).stdout.split()
-            if state[0] == "exited":
-                self.manifest["server_exit_code"] = int(state[1])
-                return
-            time.sleep(2)
-        raise OrchestratorError("server did not finish in time")
+        try:
+            while time.monotonic() - t0 < limit:
+                state = sh(["docker", "inspect", "-f", "{{.State.Status}} {{.State.ExitCode}}", self.server]).stdout.split()
+                if state[0] == "exited":
+                    self.manifest["server_exit_code"] = int(state[1])
+                    return
+                time.sleep(2)
+            raise OrchestratorError("server did not finish in time")
+        finally:
+            if self.runner:
+                self.runner.stop()
+                self.runner.join(30)
+                self.manifest["timeline"]["result"] = self.runner.summary(EVENT_TOLERANCE_S)
 
+    def _log_event(self, rec: dict):
+        if rec.get("skipped"):
+            return
+        extra = f" rb_ok={rec.get('readback_ok')}" if "readback_ok" in rec else ""
+        extra += f" deferred({rec['deferred']})" if rec.get("deferred") else ""
+        extra += f" ERROR {rec.get('error')}" if rec.get("ok") is False else ""
+        self.log(f"  event {rec['id']} c{rec['cid']} {rec['kind']}{'/' + rec['ge_state'] if rec.get('ge_state') else ''} "
+                 f"planned {rec['t_planned']:.1f}s applied {rec.get('t_applied_end', float('nan')):.2f}s{extra}")
+
+    # ---- results ----------------------------------------------------------------------------
     def collect(self):
+        peaks = {}
         for c in self.containers:
             r = sh(["docker", "logs", c], check=False)
+            text = r.stdout + r.stderr
             with open(os.path.join(self.out, "logs", f"{c.split('-', 2)[-1]}.log"), "w") as f:
-                f.write(r.stdout + r.stderr)
-            st = sh(["docker", "inspect", "-f", "{{.State.Status}} {{.State.ExitCode}} {{.State.OOMKilled}}", c], check=False).stdout.split()
+                f.write(text)
+            st = sh(["docker", "inspect", "-f", "{{.State.Status}} {{.State.ExitCode}} {{.State.OOMKilled}} {{.RestartCount}}", c], check=False).stdout.split()
             self.manifest.setdefault("exit", {})[c] = st
+            for line in text.splitlines():
+                if '"ev": "bye"' in line:
+                    try:
+                        peaks[c.split("-", 2)[-1]] = json.loads(line).get("memory_peak_mb")
+                    except ValueError:
+                        pass
+        self.manifest["client_memory_peak_mb"] = peaks
 
     def plot(self):
         r = sh(["docker", "run", "--rm", "-v", f"{REPO}:/app:ro", "-v", f"{self.out}:/out", "-w", "/app",
@@ -282,12 +497,13 @@ class Run:
         rc = 1
         try:
             self.prepare()
-            shard_dir = self.shards()
-            self.start_containers(shard_dir)
+            data = self.shards()
+            self.start_containers(data)
             time.sleep(2)
             self.apply_links()
             self.verify()
-            self.go_and_wait()
+            tl = self.build_timeline()
+            self.go_and_wait(tl)
             self.collect()
             self.plot()
             rc = 0 if self.manifest.get("server_exit_code") == 0 else 1
@@ -301,11 +517,16 @@ class Run:
             self.manifest["finished_unix"] = time.time()
             if os.path.isdir(self.out):
                 self.write("manifest.json", self.manifest)
+                try:
+                    from . import report
+                    report.write(self.out)
+                except Exception as e:  # the report is a convenience; never lose the run over it
+                    self.log(f"report failed: {type(e).__name__}: {e}")
         summ = os.path.join(self.out, "summary.json")
         if os.path.exists(summ):
             s = json.load(open(summ))
             self.log(f"done: {s['stop_reason']} versions={s['versions']} final_acc={s['final_accuracy']} "
-                     f"t={s['t_end_s']}s -> {os.path.relpath(self.out, REPO)}")
+                     f"({s.get('eval_set')}) t={s['t_end_s']}s -> {os.path.relpath(self.out, REPO)}")
         for w in self.manifest["warnings"]:
             self.log(f"warning: {w}")
         return rc
