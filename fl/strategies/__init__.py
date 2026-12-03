@@ -1,7 +1,11 @@
 from .base import Strategy, Task, Update
-from .fedavg import FedAvg
+from .fedavg import FedAvg, FedAvgWait
+from .fednova import FedNova
+from .fedprox import FedProx
+from .scaffold import Scaffold
 
-REGISTRY = {"fedavg": FedAvg}
+REGISTRY = {"fedavg": FedAvg, "fedavg_wait": FedAvgWait, "fedprox": FedProx, "scaffold": Scaffold,
+            "fednova": FedNova}
 
 
 def build_strategy(params: dict) -> Strategy:

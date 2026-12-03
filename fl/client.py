@@ -15,19 +15,30 @@ Structure:
 
 Timing (Unix wall clock, same host clock as the server): recv_done, train_start,
 train_end, upload_start are sent in every UPDATE header (see fl/server.py).
+
+Method state (SCAFFOLD's control variate c_i, see fl/strategies/scaffold.py): HELLO and
+every UPDATE carry a hash of c_i. The new c_i+ is committed only on ACK (discarded on
+REJECT) and persisted to --state-dir (the container's writable layer), so a restarted
+container keeps it. A TASK with resync_state=true carries the server's record of c_i,
+which the client adopts before training.
 """
 from __future__ import annotations
 
 import argparse
 import asyncio
 import json
+import os
 import time
+
+import numpy as np
 
 import torch
 
 from . import protocol as P
 from .data import load_shard
 from .models import build_model, get_weights, set_weights
+from .protocol import join_extras, split_extras
+from .strategies.scaffold import client_controls, state_hash, zeros_like
 from .train import local_train
 
 
@@ -54,7 +65,7 @@ def cgroup_usage() -> dict:
 class Client:
     def __init__(self, server: str, cid: int, shard: str, model_name: str, *, train_fn=None,
                  retry_s: float = 1.0, max_retry_s: float = 5.0, connect_timeout_s: float = 5.0,
-                 hb_interval_s: float = 2.0, hb_timeout_s: float = 20.0):
+                 hb_interval_s: float = 2.0, hb_timeout_s: float = 20.0, state_dir: str | None = None):
         self.x, self.y = load_shard(shard)
         self.cid = cid
         self.model = build_model(model_name, 0)
@@ -69,6 +80,25 @@ class Client:
         self.lock = asyncio.Lock()
         self.last_rx = self.last_tx = time.monotonic()
         self.done = asyncio.Event()
+        self.state_path = os.path.join(state_dir, f"client_{cid}_ci.npz") if state_dir else None
+        self.ci = self._load_state()
+
+    # ---- method state (SCAFFOLD c_i) -------------------------------------------------------
+    def _load_state(self):
+        if self.state_path and os.path.exists(self.state_path):
+            with np.load(self.state_path) as z:
+                ci = {k: z[k] for k in z.files}
+            log(ev="state_loaded", path=self.state_path, state_hash=state_hash(ci))
+            return ci
+        return zeros_like(get_weights(self.model))
+
+    def set_state(self, ci) -> None:
+        self.ci = {k: np.asarray(v, dtype=np.float32) for k, v in ci.items()}
+        if self.state_path:
+            os.makedirs(os.path.dirname(self.state_path), exist_ok=True)
+            tmp = self.state_path + ".tmp.npz"
+            np.savez(tmp, **self.ci)
+            os.replace(tmp, self.state_path)  # atomic: a crash leaves the old or the new c_i
 
     # ---- sending -------------------------------------------------------------------------
     async def _send(self, header, tensors=None) -> bool:
@@ -99,17 +129,35 @@ class Client:
     async def worker(self) -> None:
         while True:
             header, tensors, recv_done = await self.queue.get()
-            set_weights(self.model, tensors)
+            weights, extras = split_extras(tensors)
+            set_weights(self.model, weights)
+            cfg = header["config"]
+            if header.get("resync_state"):
+                old = state_hash(self.ci)
+                self.set_state(extras["ci"])
+                log(ev="state_resync", task=header["task_id"], old_hash=old, new_hash=state_hash(self.ci))
+            ctx = None
+            if cfg.get("scaffold"):
+                c = extras["c"]
+                ctx = {"correction": {k: c[k] - self.ci[k] for k in c}}
             t0 = time.time()
-            stats = await asyncio.to_thread(self.train_fn, self.model, self.x, self.y,
-                                            header["config"], header["seed"])
+            args = (self.model, self.x, self.y, cfg, header["seed"]) + ((ctx,) if ctx else ())
+            stats = await asyncio.to_thread(self.train_fn, *args)
             t1 = time.time()
-            self.outbox = {"header": {"type": P.UPDATE, "task_id": header["task_id"],
-                                      "base_version": header["version"], "round": header["round"],
-                                      "n_samples": int(len(self.x)), **stats,
-                                      "timing": {"recv_done_unix": recv_done, "train_start_unix": t0,
-                                                 "train_end_unix": t1}},
-                           "weights": get_weights(self.model)}
+            out = get_weights(self.model)
+            up_header = {"type": P.UPDATE, "task_id": header["task_id"],
+                         "base_version": header["version"], "round": header["round"],
+                         "n_samples": int(len(self.x)), **stats,
+                         "timing": {"recv_done_unix": recv_done, "train_start_unix": t0,
+                                    "train_end_unix": t1}}
+            pending = None
+            if cfg.get("scaffold"):
+                dc, new_ci = client_controls(weights, out, extras["c"], self.ci, stats["n_steps"], cfg["lr"])
+                up_header["state_hash"] = state_hash(self.ci)
+                out = {**out, **join_extras({"dc": dc})}
+                if cfg.get("commit_state", True):
+                    pending = new_ci
+            self.outbox = {"header": up_header, "weights": out, "pending_state": pending}
             log(ev="trained", task=header["task_id"], round=header["round"], **stats)
             await self.flush_outbox()
             while self.outbox is not None:  # one task at a time: wait for ACK/REJECT
@@ -135,7 +183,8 @@ class Client:
         self.writer = writer
         self.last_rx = self.last_tx = time.monotonic()
         hello = {"type": P.HELLO, "cid": self.cid, "n_samples": int(len(self.x)),
-                 "pending_task": self.outbox["header"]["task_id"] if self.outbox else None}
+                 "pending_task": self.outbox["header"]["task_id"] if self.outbox else None,
+                 "state_hash": state_hash(self.ci)}
         if not await self._send(hello):
             return False
         # Every task sent on an earlier connection was cancelled by the server when that
@@ -158,6 +207,9 @@ class Client:
                         version=header["version"], queued=self.queue.qsize())
                 elif kind in (P.ACK, P.REJECT):
                     if self.outbox is not None and self.outbox["header"]["task_id"] == header.get("task_id"):
+                        if kind == P.ACK and self.outbox.get("pending_state") is not None:
+                            self.set_state(self.outbox["pending_state"])  # commit c_i+ only on ACK
+                            log(ev="state_committed", task=header.get("task_id"), state_hash=state_hash(self.ci))
                         self.outbox = None
                     log(ev=kind.lower(), task=header.get("task_id"), reason=header.get("reason"))
                 elif kind == P.BYE:
@@ -206,10 +258,12 @@ def main():
     ap.add_argument("--threads", type=int, default=1)
     ap.add_argument("--hb-interval", type=float, default=2.0)
     ap.add_argument("--hb-timeout", type=float, default=20.0)
+    ap.add_argument("--state-dir", default="/var/lib/fl6g",
+                    help="method state (SCAFFOLD c_i); in the container's writable layer")
     a = ap.parse_args()
     torch.set_num_threads(a.threads)
     asyncio.run(run_client(a.server, a.cid, a.shard, a.model,
-                           hb_interval_s=a.hb_interval, hb_timeout_s=a.hb_timeout))
+                           hb_interval_s=a.hb_interval, hb_timeout_s=a.hb_timeout, state_dir=a.state_dir))
 
 
 if __name__ == "__main__":

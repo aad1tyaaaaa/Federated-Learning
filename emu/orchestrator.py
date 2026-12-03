@@ -113,7 +113,10 @@ class Run:
         if self.scenario:
             sc = self.scenario
             tag = f"_{sc['network']}-{sc['system']}-a{presets.alpha(sc['alpha']):g}"
-        self.run_id = f"{stamp}_{self.name}{tag}_s{self.seed}" + ("_SMOKE" if self.smoke else "")
+        # label: SMOKE (uncalibrated), TUNING / DEV (dev-laptop selection and comparison, not
+        # for the report), or "calibrated" (default). Non-default labels end the run id.
+        self.label = "SMOKE" if self.smoke else str(cfg.get("label", "calibrated"))
+        self.run_id = f"{stamp}_{self.name}{tag}_s{self.seed}" + ("" if self.label == "calibrated" else f"_{self.label}")
         self.out = os.path.join(REPO, "results", self.run_id)
         self.tag = f"fl6g-{stamp[-6:]}"
         self.net = f"{self.tag}-net"
@@ -121,7 +124,7 @@ class Run:
         self.image = cfg.get("image", "fl6g-torch:p1")
         self.clients_cfg = self.resolve_clients()
         self.n = len(self.clients_cfg)
-        self.manifest: dict = {"run_id": self.run_id, "label": "SMOKE" if self.smoke else "calibrated",
+        self.manifest: dict = {"run_id": self.run_id, "label": self.label,
                                "seed": self.seed, "data_seed": self.data_seed, "scenario": self.scenario,
                                "warnings": []}
         self.containers: list[str] = []
@@ -155,6 +158,7 @@ class Run:
         os.makedirs(os.path.join(self.out, "control"), exist_ok=True)
         os.makedirs(os.path.join(self.out, "logs"), exist_ok=True)
         shutil.copy(self.args.config, os.path.join(self.out, "config.toml"))
+        self.write("config_resolved.json", self.cfg)  # after batch overrides (emu/batch.py)
         self.manifest["git"] = git_info()
         prof = host_profile.profile()
         placement = host_profile.placement(prof["topology"], self.n)
@@ -176,7 +180,8 @@ class Run:
         self.manifest["image"] = {"name": self.image, "id": image_id}
         c = self.cfg["strategy"].get("client", {})
         ident = calibrate.identity(prof, image_id, placement["clients_cpuset"], self.cfg.get("model", "mcmahan_cnn"),
-                                   int(c.get("batch_size", 32)), int(self.clients_cfg[0].get("threads", 1)))
+                                   int(c.get("batch_size", 32)), int(self.clients_cfg[0].get("threads", 1)),
+                                   (self.cfg.get("calibration") or {}).get("duty"))
         fp = calibrate.fingerprint(ident)
         cal = calibrate.load(fp)
         self.calibration = None
@@ -251,6 +256,8 @@ class Run:
             raise OrchestratorError("eval_set = 'val' needs data.val_size > 0")
         if strat.get("round_timeout_s") == "auto":
             strat["round_timeout_s"] = self.auto_timeout(strat)
+        if strat.get("name") == "scaffold":
+            strat.setdefault("num_clients", self.n)
         self.manifest["eval_set"] = eval_set
         self.manifest["round_timeout_s"] = strat.get("round_timeout_s")
         return {"run_id": self.run_id, "seed": self.seed, "model": self.cfg.get("model", "mcmahan_cnn"),
@@ -260,6 +267,10 @@ class Run:
                 "eval_every_versions": s.get("eval_every_versions", 1),
                 "eval_min_interval_s": s.get("eval_min_interval_s", 0),
                 "hb_interval_s": s.get("hb_interval_s", 2.0), "hb_timeout_s": s.get("hb_timeout_s", 20.0),
+                "time_budget_s": s.get("time_budget_s", s.get("max_wall_s", 3600)),
+                "target_accuracy": s.get("target_accuracy"),
+                "target_slowdown": {str(i): c.get("slowdown") for i, c in enumerate(self.clients_cfg)
+                                    if c.get("slowdown") is not None},
                 "eval": {"raw_dir": "/data/fashion-mnist", "val_path": data["val_path"],
                          "samples": s.get("eval_samples"), "threads": s.get("threads", 2)}}
 

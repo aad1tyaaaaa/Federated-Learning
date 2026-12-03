@@ -11,9 +11,9 @@ edge device: one-way delay 5/10/20/40 ms, rate 100/50/20/10 Mbit/s, symmetric.
   stable    base links, no loss, no jitter, no outages.
   moderate  base links + jitter (25 % of the one-way delay) + 1 % loss each direction.
   harsh     base links + bandwidth swings and bursty loss from a seeded Gilbert-Elliott
-            chain per client (10 s steps; good: 2 % loss; bad: rate x0.2, 10 % loss;
-            P(good->bad)=0.15, P(bad->good)=0.25, so ~37.5 % of the time bad and ~5 %
-            mean loss), plus outages at fixed times: c1 sleeps 30 s at t=150 s, c2 is
+            chain per client (10 s steps; good: 1 % loss; bad: rate x0.2, 5 % loss;
+            P(good->bad)=0.15, P(bad->good)=0.25, so ~37.5 % of the time bad and ~2.5 %
+            mean loss; softened in Phase 3 from 2 % / 10 %, planner decision), plus outages at fixed times: c1 sleeps 30 s at t=150 s, c2 is
             blackholed for 40 s at t=270 s, c3 sleeps 30 s at t=420 s. With the default
             20 s heartbeat timeout every outage disconnects the client.
 """
@@ -27,7 +27,7 @@ SYSTEM = {"homogeneous": [1, 1, 1, 1], "mild": [1, 1, 2, 4], "severe": [1, 2, 4,
 DATA = {"iid": 100.0, "moderate": 0.5, "extreme": 0.1}
 
 HARSH_GE = {"step_s": 10, "p_gb": 0.15, "p_bg": 0.25,
-            "good": {"loss_pct": 2.0}, "bad": {"rate_factor": 0.2, "loss_pct": 10.0}}
+            "good": {"loss_pct": 1.0}, "bad": {"rate_factor": 0.2, "loss_pct": 5.0}}
 HARSH_EVENTS = [{"t": 150, "cid": 1, "action": "sleep", "duration_s": 30},
                 {"t": 270, "cid": 2, "action": "blackhole", "duration_s": 40},
                 {"t": 420, "cid": 3, "action": "sleep", "duration_s": 30}]

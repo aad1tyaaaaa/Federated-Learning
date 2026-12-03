@@ -32,6 +32,16 @@ The server checks every update before the strategy sees it, and rejects these:
                      shapes, dtypes) or contain NaN/inf.
 Strategy.validate() adds method-specific checks, e.g. staleness.
 
+Extra tensors (method state such as SCAFFOLD's control variates) travel in the same
+frames as the weights, named "<tag>/<param>" (model parameter names never contain "/"):
+    TASK    weights + Strategy.task_payload(srv, task) -> (header fields, {tag/param: array})
+    UPDATE  weights + the extras the client's method produces; the server checks that the
+            extra tags are exactly Strategy.upload_tags(), and every extra tensor like a
+            weight (shape, dtype, finite), then hands them to the strategy as
+            Update.extras = {tag: {param: array}}.
+Their raw tensor bytes are counted separately (summary: traffic.extra_*), so a method's
+extra communication is visible next to the model bytes.
+
 Any rejection of an *outstanding* task that belongs to the sender ends that task:
 task.state = "rejected" and Strategy.on_task_cancelled() is called, so a synchronous
 round never waits for a task whose update has already been thrown away.
@@ -64,6 +74,7 @@ class Update:
     tensors: dict
     received_at: float
     nbytes: int = 0
+    extras: dict = field(default_factory=dict)
 
     @property
     def n_samples(self) -> int:
@@ -77,6 +88,9 @@ class Strategy:
         self.params = dict(params)
 
     # lifecycle ---------------------------------------------------------------------------
+    def on_hello(self, srv, cid: int, header: dict) -> None:
+        """Every HELLO (also before training starts); header may carry client state info."""
+
     def on_start(self, srv) -> None: ...
     def on_client_joined(self, srv, cid: int) -> None: ...
     def on_client_left(self, srv, cid: int) -> None: ...
@@ -89,6 +103,13 @@ class Strategy:
     def on_update(self, srv, upd: Update) -> None: ...
     def on_task_expired(self, srv, task: Task) -> None: ...
     def on_task_cancelled(self, srv, task: Task) -> None: ...
+
+    # extra payloads (see module docstring) ---------------------------------------------------
+    def task_payload(self, srv, task: Task) -> tuple[dict, dict]:
+        return {}, {}
+
+    def upload_tags(self) -> set:
+        return set()
 
     # client side -------------------------------------------------------------------------
     def client_config(self, srv, cid: int) -> dict[str, Any]:

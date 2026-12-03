@@ -29,7 +29,11 @@ always solved per host:
     The verified quotas per preset are what runs use.
 
 Calibrating with all slots busy at once matches the heaviest phase of a run (everyone
-training); a lone client may run a little faster. The result goes to
+training); a lone client may run a little faster. Optional duty-cycle mode (--duty K,R):
+each slot trains K steps, then idles until R s since the cycle start, which mimics a
+synchronous round; it gets its own fingerprint. Quotas stay fixed during runs either way
+(no online correction: async methods keep clients busy, sync ones idle, and load-dependent
+quotas would give methods different hardware; planner decision, Phase 3). The result goes to
 calibration/<fingerprint>.json with all raw samples. The fingerprint covers the host
 (hostname, CPU model, logical CPUs, RAM), its power settings (governor, EPP, turbo, power
 profile), the image, the cpusets and the workload (model, batch, threads). Any change ->
@@ -87,15 +91,21 @@ def cpu_args(q: float) -> list[str]:
     return ["--cpu-period", str(CPU_PERIOD_US), "--cpu-quota", str(quota_us(q))]
 
 
-def identity(prof: dict, image_id: str, cpusets: list[str], model: str, batch: int, threads: int) -> dict:
+def identity(prof: dict, image_id: str, cpusets: list[str], model: str, batch: int, threads: int,
+             duty: list | None = None) -> dict:
+    """Host + workload identity; `duty` = [busy_steps, round_s] for a duty-cycle calibration
+    (absent for the default continuous load, so existing fingerprints are unchanged)."""
     cf = prof["cpufreq"]
-    return {"hostname": prof["hostname"], "cpu_model": prof["cpu"]["model"],
+    ident = {"hostname": prof["hostname"], "cpu_model": prof["cpu"]["model"],
             "logical_cpus": prof["cpu"]["logical"],
             "mem_total_gib": round(prof["memory_mib"]["MemTotal"] / 1024),
             "governor": cf.get("governor"), "epp": cf.get("epp"), "no_turbo": cf.get("no_turbo"),
             "boost": cf.get("boost"), "power_profile": cf.get("power_profile"),
             "image_id": image_id, "cpusets": list(cpusets),
             "model": model, "batch": int(batch), "threads": int(threads)}
+    if duty:
+        ident["duty"] = {"busy_steps": int(duty[0]), "round_s": float(duty[1])}
+    return ident
 
 
 def fingerprint(ident: dict) -> str:
@@ -173,7 +183,11 @@ class Calibrator:
         if self.place["warnings"] and not a.accept_warnings:
             sys.exit("placement warnings (re-run with --accept-warnings):\n  " + "\n  ".join(self.place["warnings"]))
         self.image_id = sh(["docker", "image", "inspect", "-f", "{{.Id}}", a.image]).stdout.strip()
-        self.ident = identity(self.prof, self.image_id, self.place["clients_cpuset"], a.model, a.batch, a.threads)
+        self.ident = identity(self.prof, self.image_id, self.place["clients_cpuset"], a.model, a.batch, a.threads,
+                              a.duty)
+        if a.duty:  # every window must span whole busy/idle cycles
+            a.min_window_s = max(a.min_window_s, 2 * float(a.duty[1]))
+            a.max_window_s = max(a.max_window_s, 4 * float(a.duty[1]))
         self.fp = fingerprint(self.ident)
         self.names = [f"fl6g-cal-c{i}" for i in range(a.clients)]
         self.streams: list[Stream] = []
@@ -187,7 +201,9 @@ class Calibrator:
             sh(["docker", "run", "-d", "--name", n, "--cpuset-cpus", cs, *cpu_args(1.0),
                 "--memory", "768m", "--memory-swap", "768m", "-v", f"{REPO}:/app:ro", "-w", "/app",
                 self.a.image, "python", "-m", "fl.bench", "--model", self.a.model,
-                "--batch", str(self.a.batch), "--threads", str(self.a.threads)])
+                "--batch", str(self.a.batch), "--threads", str(self.a.threads),
+                *(["--busy-steps", str(int(self.a.duty[0])), "--round-s", str(float(self.a.duty[1]))]
+                  if self.a.duty else [])])
         self.streams = [Stream(n) for n in self.names]
         for s in self.streams:
             s.start()
@@ -276,7 +292,9 @@ class Calibrator:
                   "params": {"quotas": a.quotas, "slowdowns": a.slowdowns, "min_steps": a.min_steps,
                              "min_window_s": a.min_window_s, "max_window_s": a.max_window_s,
                              "tolerance": a.tolerance, "statistic": "mean per-step time (median recorded)",
-                             "load": "all slots busy at once"},
+                             "load": ("all slots busy at once" if not a.duty else
+                                      f"duty cycle: {int(a.duty[0])} steps, then idle until "
+                                      f"{float(a.duty[1])} s since the cycle start")},
                   "placement": self.place, "cpufreq": self.prof["cpufreq"],
                   "t_ref_ms": t_ref, "sweep": sweep, "solved": solve, "presets": verified,
                   "warnings": warnings}
@@ -353,6 +371,12 @@ def main():
     ap.add_argument("--max-iter", type=int, default=6)
     ap.add_argument("--tolerance", type=float, default=TOLERANCE,
                     help="max |measured/target slowdown - 1| per client (0.05 target host, 0.10 dev laptop)")
+    ap.add_argument("--duty", type=lambda s: [float(x) for x in s.split(",")], default=None,
+                    metavar="K,ROUND_S",
+                    help="duty-cycle mode (planner, Phase 3; only if the target at fixed frequency still "
+                         "shows >10%% in-run error): each slot runs K steps, then idles until ROUND_S "
+                         "seconds since the cycle start, like a synchronous round. Separate fingerprint; "
+                         "runs select it with [calibration] duty = [K, ROUND_S].")
     ap.add_argument("--accept-warnings", action="store_true")
     a = ap.parse_args()
     Calibrator(a).run()

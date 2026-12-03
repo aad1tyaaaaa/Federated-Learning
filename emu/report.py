@@ -53,6 +53,25 @@ def write(run: str) -> str:
                      f"{r.get('link')} | {r.get('ping', {}).get('rtt_avg_ms')} | "
                      f"{r.get('tcp_up_mbps')}/{r.get('tcp_down_mbps')} |")
         L.append("")
+    mt = s.get("metrics") or {}
+    if mt:
+        tt = mt.get("time_to_target") or {}
+        tr = s.get("traffic") or {}
+        L += ["## Metrics (fl/metrics.py)", "",
+              f"- strategy: {(s.get('strategy') or {}).get('name')}; accuracy-time area "
+              f"{_fmt(mt.get('acc_time_area'), 4)} over a {mt.get('time_budget_s')} s budget; "
+              f"final accuracy {_fmt(mt.get('final_accuracy'), 4)}",
+              f"- time to target {tt.get('target')}: "
+              + ("not reached (censored)" if tt.get("censored") else f"{_fmt(tt.get('t_s'), 1)} s"),
+              f"- accepted updates per client: {mt.get('accepted_by_client')}",
+              f"- traffic: down {tr.get('bytes_down', 0) / 1e6:.1f} MB (method extras "
+              f"{tr.get('extra_down', 0) / 1e6:.1f}), up {tr.get('bytes_up', 0) / 1e6:.1f} MB "
+              f"(extras {tr.get('extra_up', 0) / 1e6:.1f})"]
+        sl = mt.get("achieved_slowdown") or {}
+        if sl:
+            L.append("- achieved slowdown (in-run ms/step; target): " + ", ".join(
+                f"c{c} {v['step_ms']} ms = {v['achieved']}x ({v['target']}x)" for c, v in sl.items()))
+        L.append("")
     if ev:
         L += ["## Accuracy vs wall clock", "", "| version | t (s) | accuracy | loss |", "|---|---|---|---|"]
         for r in ev:

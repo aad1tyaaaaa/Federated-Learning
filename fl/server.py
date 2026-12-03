@@ -25,6 +25,9 @@ Server config keys (besides seed/model/strategy/out_dir):
   hb_interval_s          send a HEARTBEAT when nothing was sent for this long (default 2)
   hb_timeout_s           drop a connection when nothing arrived for this long (default 20,
                          0 disables). A paused or blackholed client is detected this way.
+  time_budget_s          budget for the accuracy-time area (default max_wall_s; fl/metrics.py)
+  target_accuracy        for time-to-target (optional; censored if never reached)
+  target_slowdown        {cid: calibrated target slowdown}, for the achieved-slowdown covariate
 """
 from __future__ import annotations
 
@@ -42,7 +45,9 @@ from typing import Awaitable, Callable, Optional
 
 import numpy as np
 
+from . import metrics
 from . import protocol as P
+from .protocol import join_extras, split_extras  # noqa: F401 (re-exported)
 from .models import build_model, get_weights, set_weights, weights_nbytes
 from .strategies import build_strategy
 from .strategies.base import Strategy, Task, Update
@@ -90,6 +95,10 @@ class Server:
         self.counters: collections.Counter = collections.Counter()
         self.bytes_sent = 0
         self.bytes_recv = 0
+        self.bytes_extra_sent = 0   # raw bytes of extra tensors (method state), also in bytes_*
+        self.bytes_extra_recv = 0
+        self.traffic: dict = collections.defaultdict(lambda: collections.Counter())
+        self.accepted_by_client: collections.Counter = collections.Counter()
         self.evaluator = evaluator
         self.eval_every = max(int(cfg.get("eval_every_versions", 1)), 1)
         self.eval_min_interval = float(cfg.get("eval_min_interval_s", 0.0))
@@ -139,10 +148,13 @@ class Server:
         header = {"type": P.TASK, "task_id": task.task_id, "version": self.version, "round": round_,
                   "k": k, "config": cfg, "seed": derive_seed(self.cfg["seed"], cid, k),
                   "deadline_s": deadline_s, "t_dispatch_unix": task.sent_at_unix}
+        hx, extras = self.strategy.task_payload(self, task)
+        header.update(hx)
         self.log("dispatch", cid=cid, task=task.task_id, round=round_, k=k, version=self.version,
-                 deadline_s=deadline_s)
+                 deadline_s=deadline_s, **({"extra_bytes": _nbytes(extras)} if extras else {}))
         self.counters["dispatched"] += 1
-        asyncio.ensure_future(self._send_task(task, header, self.weights))
+        tensors = {**self.weights, **extras} if extras else self.weights
+        asyncio.ensure_future(self._send_task(task, header, tensors, _nbytes(extras)))
         if deadline_s is not None:
             self.call_later(float(deadline_s), lambda: self.expire(task.task_id))
         return task
@@ -196,7 +208,9 @@ class Server:
                 pass
         self.clients[cid] = Conn(cid, int(header["n_samples"]), send, close, token)
         self.log("join", cid=cid, n_samples=int(header["n_samples"]), rejoin=old is not None,
-                 pending_update=header.get("pending_task"))
+                 pending_update=header.get("pending_task"),
+                 **({"state_hash": header["state_hash"]} if header.get("state_hash") else {}))
+        self.strategy.on_hello(self, cid, header)
         self.counters["joins"] += 1
         if old is not None:
             self.counters["rejoins"] += 1
@@ -226,24 +240,37 @@ class Server:
         if conn is None or conn.token is not token:
             return  # message from a replaced connection
         self.bytes_recv += nbytes
+        self.traffic[cid]["up"] += nbytes
         kind = header.get("type")
         if kind == P.UPDATE:
             self.on_update(cid, header, tensors, nbytes)
         elif kind != P.HEARTBEAT:
             self.log("unexpected_message", cid=cid, type=kind)
 
-    def check_tensors(self, tensors: dict) -> Optional[str]:
-        """Update tensors must match the global model exactly: names, shapes, dtypes, finite."""
+    def check_tensors(self, tensors: dict, extras: Optional[dict] = None) -> Optional[str]:
+        """Update tensors must match the global model exactly: names, shapes, dtypes, finite.
+        Extra tensors ({tag: {param: array}}) must carry exactly the strategy's upload tags,
+        and each must match the model like a weight."""
+        extras = extras or {}
         if set(tensors) != set(self.weights) or any(tensors[k].shape != self.weights[k].shape for k in tensors):
             return "bad_shape"
-        if any(tensors[k].dtype != self.weights[k].dtype for k in tensors):
+        if set(extras) != set(self.strategy.upload_tags()) or any(
+                set(e) != set(self.weights) or any(e[k].shape != self.weights[k].shape for k in e)
+                for e in extras.values()):
+            return "bad_shape"
+        every = list(tensors.items()) + [(k, v) for e in extras.values() for k, v in e.items()]
+        if any(v.dtype != self.weights[k].dtype for k, v in every):
             return "bad_dtype"
-        if not all(np.isfinite(v).all() for v in tensors.values()):
+        if not all(np.isfinite(v).all() for _, v in every):
             return "non_finite"
         return None
 
     def on_update(self, cid: int, header: dict, tensors: dict, nbytes: int) -> None:
         now, now_unix = self.now(), time.time()
+        tensors, extras = split_extras(tensors)
+        extra_nbytes = sum(_nbytes(e) for e in extras.values())
+        self.bytes_extra_recv += extra_nbytes
+        self.traffic[cid]["extra_up"] += extra_nbytes
         task = self.tasks.get(header.get("task_id"))
         reason = None
         if self.stop_reason is not None:
@@ -264,10 +291,10 @@ class Server:
         elif header.get("base_version") != task.base_version:
             reason = "version_mismatch"
         else:
-            reason = self.check_tensors(tensors)
+            reason = self.check_tensors(tensors, extras)
         upd = None
         if reason is None:
-            upd = Update(cid, task, header, tensors, now, nbytes)
+            upd = Update(cid, task, header, tensors, now, nbytes, extras)
             reason = self.strategy.validate(self, upd)
         own_outstanding = (task is not None and task.cid == cid and task.state == "outstanding"
                            and reason not in (None, "stopped"))
@@ -291,9 +318,11 @@ class Server:
             return
         task.state = "done"
         self.counters["accepted"] += 1
+        self.accepted_by_client[cid] += 1
         if timing:
             self.timing_rows.append({"cid": cid, "task": task.task_id, "round": task.round,
-                                     "t_dispatch": task.sent_at, "t_recv": now, **timing})
+                                     "t_dispatch": task.sent_at, "t_recv": now,
+                                     "n_steps": header.get("n_steps"), **timing})
         self.log("update_accepted", **fields)
         asyncio.ensure_future(self._send(cid, {"type": P.ACK, "task_id": task.task_id}))
         self.strategy.on_update(self, upd)
@@ -375,12 +404,23 @@ class Server:
         self._eval_pool.shutdown(wait=True)
         rows = sorted(self.eval_rows, key=lambda r: r["version"])
         accs = [r["accuracy"] for r in rows if r.get("accuracy") is not None]
+        budget = float(self.cfg.get("time_budget_s") or self.cfg.get("max_wall_s") or self.now() or 0)
         summary = {"run_id": self.cfg.get("run_id"), "strategy": self.strategy.describe(),
                    "stop_reason": self.stop_reason, "versions": self.version,
                    "t_end_s": round(self.now(), 3), "t_start_unix": self.t_start_unix,
                    "eval_set": self.cfg.get("eval_set"),
                    "counters": dict(self.counters), "bytes_sent": self.bytes_sent,
                    "bytes_recv": self.bytes_recv, "model_bytes": self.model_bytes,
+                   "traffic": {"bytes_down": self.bytes_sent, "bytes_up": self.bytes_recv,
+                               "extra_down": self.bytes_extra_sent, "extra_up": self.bytes_extra_recv,
+                               "per_client": {str(c): dict(v) for c, v in sorted(self.traffic.items())}},
+                   "metrics": {"time_budget_s": budget,
+                               "acc_time_area": metrics.acc_time_area(rows, budget),
+                               "final_accuracy": accs[-1] if accs else None,
+                               "time_to_target": metrics.time_to_target(rows, self.cfg.get("target_accuracy")),
+                               "accepted_by_client": {str(c): n for c, n in sorted(self.accepted_by_client.items())},
+                               "achieved_slowdown": metrics.achieved_slowdown(
+                                   self.timing_rows, self.cfg.get("target_slowdown"))},
                    "final_accuracy": accs[-1] if accs else None,
                    "final_version_evaluated": rows[-1]["version"] if rows else None,
                    "best_accuracy": max(accs) if accs else None,
@@ -391,6 +431,7 @@ class Server:
                 json.dump(summary, f, indent=1)
         if self._events:
             self._events.close()
+            self._events = None  # a connection that drops after this is not logged
         return summary
 
     # ---- internals -------------------------------------------------------------------------------
@@ -404,13 +445,17 @@ class Server:
                 # await, so concurrent sends to other clients overwrite each other's counts.
                 n = await conn.send(header, tensors)
             self.bytes_sent += n
+            self.traffic[cid]["down"] += n
             return True
         except (ConnectionError, OSError) as e:
             self.on_disconnect(cid, conn.token, reason=f"send_error:{type(e).__name__}")
             return False
 
-    async def _send_task(self, task: Task, header: dict, weights) -> None:
+    async def _send_task(self, task: Task, header: dict, weights, extra_nbytes: int = 0) -> None:
         ok = await self._send(task.cid, header, weights)
+        if ok:
+            self.bytes_extra_sent += extra_nbytes
+            self.traffic[task.cid]["extra_down"] += extra_nbytes
         if not ok and task.state == "outstanding":
             task.state = "cancelled"
             self.counters["cancelled"] += 1
@@ -441,6 +486,10 @@ class Server:
 
         fut.add_done_callback(done)
         self._eval_futs.append(fut)
+
+
+def _nbytes(tensors: dict) -> int:
+    return int(sum(v.nbytes for v in tensors.values()))
 
 
 def _cgroup_usage() -> dict:

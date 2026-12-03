@@ -25,6 +25,17 @@ Engine-specific choices (the paper assumes every selected client returns):
     during a run, so baseline and ADD stay distinguishable.
   * An update whose base version is not the current global version is rejected as stale
     (cannot happen in a correct synchronous run; kept as a guard).
+  * `partial_work` (default false) + `work_budget_s`: every task carries a training time
+    budget; the client stops early at the budget and reports n_steps (FedProx's variable
+    local work; FedAvg's paper instead drops stragglers). Off for FedAvg baselines.
+  * `weighting` = "samples" (default, the paper's n_k / m_t) or "uniform" (1/|received|,
+    as SCAFFOLD's server averages; used to test SCAFFOLD against FedAvg).
+
+FedAvgWait ("fedavg_wait", planner decision, Phase 3): the same algorithm with NO round
+timeout. A round ends only when every selected task has been answered, cancelled
+(the client left, e.g. heartbeat timeout during an outage) or rejected. This is the
+paper's "wait for everyone" baseline that makes the straggler cost visible next to the
+3x-timeout FedAvg.
 """
 from __future__ import annotations
 
@@ -37,8 +48,10 @@ import numpy as np
 from .base import Strategy, Task, Update
 
 
-def weighted_average(updates: list[tuple[int, "OrderedDict[str, np.ndarray]"]]) -> "OrderedDict[str, np.ndarray]":
-    """sum_k (n_k / sum n) * w_k, accumulated in float64, returned as float32."""
+def weighted_average(updates: list[tuple[float, "OrderedDict[str, np.ndarray]"]],
+                     dtype=np.float32) -> "OrderedDict[str, np.ndarray]":
+    """sum_k (n_k / sum n) * w_k, accumulated in float64, returned as `dtype` (float32;
+    float64 keeps full precision for a further server step)."""
     total = float(sum(n for n, _ in updates))
     keys = list(updates[0][1].keys())
     out = OrderedDict()
@@ -46,7 +59,7 @@ def weighted_average(updates: list[tuple[int, "OrderedDict[str, np.ndarray]"]]) 
         acc = np.zeros(updates[0][1][k].shape, dtype=np.float64)
         for n, w in updates:
             acc += (n / total) * w[k].astype(np.float64)
-        out[k] = acc.astype(np.float32)
+        out[k] = acc.astype(dtype)
     return out
 
 
@@ -62,6 +75,13 @@ class FedAvg(Strategy):
         t = params.get("round_timeout_s")
         self.round_timeout_s = float(t) if t else None
         self.min_clients = int(params.get("min_clients", 2))
+        self.partial_work = bool(params.get("partial_work", False))
+        self.work_budget_s = params.get("work_budget_s")
+        if self.partial_work and not self.work_budget_s:
+            raise ValueError("partial_work needs work_budget_s (seconds of training per task)")
+        self.weighting = params.get("weighting", "samples")
+        if self.weighting not in ("samples", "uniform"):
+            raise ValueError("weighting must be 'samples' or 'uniform'")
         c = params.get("client", {})
         if "local_epochs" in c and "local_steps" not in c:
             self.local = {"local_epochs": int(c["local_epochs"])}
@@ -125,7 +145,10 @@ class FedAvg(Strategy):
         # Sum in client-id order, not arrival order: floating-point addition is not
         # associative, and arrival order depends on timing, so seeded runs would differ.
         ordered = sorted(updates, key=lambda u: u.cid)
-        return weighted_average([(u.n_samples, u.tensors) for u in ordered])
+        return weighted_average([(self.weight(u), u.tensors) for u in ordered])
+
+    def weight(self, u: Update) -> float:
+        return 1.0 if self.weighting == "uniform" else float(u.n_samples)
 
     def _maybe_finish(self, srv) -> None:
         if self.pending:
@@ -138,13 +161,36 @@ class FedAvg(Strategy):
             t0 = time.perf_counter()
             w = self.aggregate(srv, self.results)
             info["agg_s"] = round(time.perf_counter() - t0, 4)
+            info.update(self.round_info(srv))
             srv.commit(w, info)
         else:
             srv.counters["rounds_skipped"] += 1
             srv.log("round_skipped", min_clients=need, **info)
+            self.on_round_skipped(srv, self.results)
         self.round += 1
         self.start_round(srv)
 
+    def round_info(self, srv) -> dict:
+        """Extra fields for the commit log (subclasses)."""
+        return {}
+
+    def on_round_skipped(self, srv, results: list[Update]) -> None:
+        """Accepted updates of a skipped round (fewer than min_clients); subclasses with
+        state that the client already committed (SCAFFOLD) must still apply it."""
+
     def client_config(self, srv, cid: int) -> dict:
         c = self.params.get("client", {})
-        return {"lr": c.get("lr", 0.05), "batch_size": c.get("batch_size", 32), **self.local}
+        out = {"lr": c.get("lr", 0.05), "batch_size": c.get("batch_size", 32), **self.local}
+        if self.partial_work:
+            out["time_budget_s"] = float(self.work_budget_s)
+        return out
+
+
+class FedAvgWait(FedAvg):
+    """FedAvg without a round timeout (see module docstring)."""
+    name = "fedavg_wait"
+
+    def __init__(self, params: dict):
+        if params.get("round_timeout_s") not in (None, 0, "none"):
+            raise ValueError("fedavg_wait has no round timeout; remove round_timeout_s")
+        super().__init__({k: v for k, v in params.items() if k != "round_timeout_s"})

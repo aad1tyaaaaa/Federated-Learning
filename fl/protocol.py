@@ -111,3 +111,19 @@ async def recv(reader: asyncio.StreamReader, on_progress=None) -> tuple[dict, di
         body = b"".join(parts)
     header, tensors = decode_body(body)
     return header, tensors, n + 4
+
+
+def split_extras(tensors: dict) -> tuple[dict, dict]:
+    """{"w": .., "tag/w": ..} -> (weights, {tag: {w: ..}}) (extra tensors are named "<tag>/<param>", see fl/strategies/base.py)."""
+    weights, extras = {}, {}
+    for k, v in tensors.items():
+        if "/" in k:
+            tag, name = k.split("/", 1)
+            extras.setdefault(tag, {})[name] = v
+        else:
+            weights[k] = v
+    return weights, extras
+
+
+def join_extras(extras: dict) -> dict:
+    return {f"{tag}/{k}": v for tag, e in extras.items() for k, v in e.items()}

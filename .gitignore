@@ -16,6 +16,11 @@ results/**
 !results/**/report.md
 !results/**/timeline.json
 !results/**/timeline_applied.jsonl
+!results/**/config_resolved.json
+!results/**/ledger.csv
+!results/**/*.md
+!results/**/*.png
+!results/**/batch.toml
 *.pt
 *.pth
 *.ckpt

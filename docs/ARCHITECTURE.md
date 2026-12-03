@@ -200,7 +200,7 @@ One run = network preset + system preset + data preset + method + seed.
 
 | Axis | Presets |
 |---|---|
-| network | `stable`: base links (one-way 5/10/20/40 ms, 100/50/20/10 Mbit/s); `moderate`: + jitter 25 % of delay + 1 % loss; `harsh`: + Gilbert-Elliott swings (10 s steps, good 2 % loss, bad rate x0.2 + 10 % loss, ~37.5 % bad, ~5 % mean loss) + c1 sleep 30 s @150 s, c2 blackhole 40 s @270 s, c3 sleep 30 s @420 s |
+| network | `stable`: base links (one-way 5/10/20/40 ms, 100/50/20/10 Mbit/s); `moderate`: + jitter 25 % of delay + 1 % loss; `harsh`: + Gilbert-Elliott swings (10 s steps, good 1 % loss, bad rate x0.2 + 5 % loss, ~37.5 % bad, ~2.5 % mean loss) + c1 sleep 30 s @150 s, c2 blackhole 40 s @270 s, c3 sleep 30 s @420 s |
 | system | `homogeneous` 1:1:1:1, `mild` 1:1:2:4, `severe` 1:2:4:8 (target slowdowns) |
 | data | Dirichlet alpha 100 / 0.5 / 0.1 |
 

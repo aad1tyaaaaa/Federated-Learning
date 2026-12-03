@@ -206,7 +206,8 @@ class TestPresets(unittest.TestCase):
         self.assertEqual(len(h["events"]), 3)
         ge = h["gilbert_elliott"][0]
         mean_loss = (ge["p_bg"] * ge["good"]["loss_pct"] + ge["p_gb"] * ge["bad"]["loss_pct"]) / (ge["p_gb"] + ge["p_bg"])
-        self.assertAlmostEqual(mean_loss, 5.0)
+        self.assertAlmostEqual(mean_loss, 2.5)
+        self.assertEqual(ge["bad"], {"rate_factor": 0.2, "loss_pct": 5.0})
 
 
 class TestRunLength(unittest.TestCase):
