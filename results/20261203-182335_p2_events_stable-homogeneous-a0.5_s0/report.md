@@ -42,6 +42,15 @@ Clock: unix time on the shared host clock (see fl/server.py). download = server 
 | c2 | 12 | 2.91 | 0.00 | 1.62 | 2.89 | 7.42 | 5.72 |
 | c3 | 13 | 5.80 | 0.00 | 1.44 | 5.78 | 13.03 | 0.08 |
 
+In-run compute vs calibration (median per task; step = compute / K):
+
+| client | target slowdown | in-run slowdown | in-run step ms | calibrated step ms |
+|---|---|---|---|---|
+| c0 | 1.0 | 1.17 | 95 | 78.29 |
+| c1 | 1.0 | 0.94 | 76 | 79.24 |
+| c2 | 1.0 | 1.00 | 81 | 79.71 |
+| c3 | 1.0 | 0.89 | 72 | 78.57 |
+
 Round time: {'median': 13.037, 'min': 12.908, 'max': 15.491}; aggregation: {'median': 0.0744, 'total': 1.167}
 Predicted healthy round (emu/runlength.py): 13.921 s
 

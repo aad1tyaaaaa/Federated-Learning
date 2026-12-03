@@ -70,6 +70,20 @@ def write(run: str) -> str:
             g = lambda k: _fmt((d.get(k) or {}).get("median"))
             L.append(f"| c{cid} | {d.get('n_tasks')} | {g('download_s')} | {g('queue_s')} | {g('compute_s')} | "
                      f"{g('upload_s')} | {g('turnaround_s')} | {g('idle_wait_s')} |")
+        comp = {int(c): (d.get("compute_s") or {}).get("median") for c, d in tm["clients"].items()}
+        rows = {r["cid"]: r for r in m.get("clients", [])}
+        k = int(_load(os.path.join(run, "server_config.json"), {}).get("strategy", {}).get("client", {}).get("local_steps") or 0)
+        ones = [comp[c] for c in comp if rows.get(c, {}).get("slowdown") == 1.0 and comp[c]]
+        if ones and k:
+            ref = sorted(ones)[len(ones) // 2]
+            L += ["", "In-run compute vs calibration (median per task; step = compute / K):", "",
+                  "| client | target slowdown | in-run slowdown | in-run step ms | calibrated step ms |",
+                  "|---|---|---|---|---|"]
+            for c in sorted(comp):
+                r = rows.get(c, {})
+                if comp[c]:
+                    L.append(f"| c{c} | {r.get('slowdown')} | {comp[c] / ref:.2f} | {1e3 * comp[c] / k:.0f} | "
+                             f"{r.get('step_ms_calibrated')} |")
         L += ["", f"Round time: {tm.get('round_s')}; aggregation: {tm.get('aggregation_s')}"]
         if m.get("predicted_round"):
             L.append(f"Predicted healthy round (emu/runlength.py): {m['predicted_round']['round_s']} s")

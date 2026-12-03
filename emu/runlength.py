@@ -29,7 +29,7 @@ import math
 
 MSS = 1448
 R_LAN_MBIT = 2000.0
-OVERHEAD_S = 0.5
+OVERHEAD_S = 0.1  # fitted: turnaround - (download + compute + upload) = 0.03-0.06 s per task (Phase 2 runs)
 AGG_S = 0.05
 
 
