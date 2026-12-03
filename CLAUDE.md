@@ -113,7 +113,8 @@ profile, so dev benchmarks are not representative.
   are tracked (summary/manifest/config/host_profile/partition JSON, eval.csv, plot.png,
   top-level `phase0_*.json`; see `.gitignore`). Raw events, logs and datasets stay local.
   Keep committed files under ~1 MB.
-- GitHub: private repo `HolyPerfume/fl6g`, branch `main`.
+- GitHub: private team repo `aad1tyaaaaa/Federated-Learning`
+  (https://github.com/aad1tyaaaaa/Federated-Learning), branch `main`.
 - `research/` holds the literature matrix, paper PDFs and host inventories (read-only reference).
 - `archive/old-capstone.zip` is a frozen backup of the previous workspace. Don't edit it.
 - Commit after each completed step.
