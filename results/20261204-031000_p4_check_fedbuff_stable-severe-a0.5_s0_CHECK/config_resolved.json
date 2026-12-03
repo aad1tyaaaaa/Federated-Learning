@@ -1,0 +1,37 @@
+{
+ "name": "p4_check_fedbuff",
+ "seed": 0,
+ "model": "mcmahan_cnn",
+ "image": "fl6g-torch:p1",
+ "label": "CHECK",
+ "scenario": {
+  "network": "stable",
+  "system": "severe",
+  "alpha": 0.5
+ },
+ "data": {
+  "val_size": 5000,
+  "split_seed": 0
+ },
+ "server": {
+  "memory": "1g",
+  "threads": 2,
+  "eval_set": "val",
+  "eval_min_interval_s": 10,
+  "max_wall_s": 90,
+  "time_budget_s": 90,
+  "target_accuracy": 0.7,
+  "port": 7000
+ },
+ "strategy": {
+  "name": "fedbuff",
+  "client": {
+   "lr": 0.05,
+   "batch_size": 32,
+   "local_steps": 25
+  }
+ },
+ "client_defaults": {
+  "memory": "768m"
+ }
+}

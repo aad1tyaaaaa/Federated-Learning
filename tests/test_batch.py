@@ -140,6 +140,25 @@ class TestSlowRoundQC(unittest.TestCase):
             self.assertTrue(q["qc"].startswith("host-disturbed"))
             self.assertEqual(B.qc("missing"), {})
 
+    def test_async_runs_use_per_client_task_turnaround(self):
+        """No round_s in async commits: per-task turnaround / the client's own p25, 1.25x."""
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(B, "REPO", d):
+            def run(name, per_client):
+                os.makedirs(os.path.join(d, "results", name))
+                with open(os.path.join(d, "results", name, "events.jsonl"), "w") as f:
+                    for cid, ts in per_client.items():
+                        for t in ts:
+                            f.write(json.dumps({"ev": "update_accepted", "cid": cid, "turnaround_s": t}) + "\n")
+                            f.write(json.dumps({"ev": "commit", "staleness": 0}) + "\n")
+            # c0 fast, c1 4x slower: normalised per client, so speed differences are not flagged
+            run("clean", {0: [6.0] + [3.0] * 20 + [3.6], 1: [20.0] + [12.0] * 6})
+            run("bad", {0: [6.0] + [3.0] * 12 + [4.2] * 8, 1: [20.0] + [12.0] * 6})
+            q = B.qc("clean")
+            self.assertEqual((q["qc"], q["slow_rounds"]), ("ok", "0/27 tasks"))
+            q = B.qc("bad")
+            self.assertEqual(q["slow_rounds"], "8/26 tasks")
+            self.assertTrue(q["qc"].startswith("host-disturbed"))
+
 
 class TestHostLoad(unittest.TestCase):
     def test_sampler_sees_a_busy_host_process(self):

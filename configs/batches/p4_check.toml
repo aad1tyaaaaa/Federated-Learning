@@ -1,0 +1,26 @@
+# Phase 4 integration check (CHECK, 90 s): FedAsync and FedBuff end to end in containers.
+#   sg docker -c 'python3 -m emu.batch configs/batches/p4_check.toml --accept-warnings'
+name = "p4_check"
+order_seed = 0
+
+[[cells]]
+id = "fedasync"
+config = "configs/p4/async.toml"
+seeds = [0]
+group = "check"
+[cells.set]
+"label" = "CHECK"
+"server.max_wall_s" = 90
+"server.time_budget_s" = 90
+"strategy.name" = "fedasync"
+
+[[cells]]
+id = "fedbuff"
+config = "configs/p4/async.toml"
+seeds = [0]
+group = "check"
+[cells.set]
+"label" = "CHECK"
+"server.max_wall_s" = 90
+"server.time_budget_s" = 90
+"strategy.name" = "fedbuff"

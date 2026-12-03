@@ -34,7 +34,9 @@ existed, judged by their inflated compute times). Invalid rows stay in the ledge
 Slow-round QC (automatic, every done row, column `qc`): reference = the run's own 25th
 percentile round time (its clean part; a target host has no known clean time), and the
 cell is flagged `host-disturbed` when more than `qc_slow_pct` (default 10 %) of the rounds
-after the first take longer than 1.07x the reference. Flagged rows stay `done`: the flag
+after the first take longer than 1.07x the reference. Asynchronous runs (no rounds): every
+accepted task's turnaround divided by its client's own p25 turnaround (first task of each
+client skipped), flagged when > qc_slow_pct of tasks exceed 1.25x. Flagged rows stay `done`: the flag
 tells the reader to rerun or discount them (DEV runs are not rerun; planner, Phase 3).
 
 Ledger (results/batches/<name>/ledger.csv), one row per attempt: cell, seed, attempt,
@@ -63,6 +65,10 @@ FIELDS = ["cell", "group", "seed", "attempt", "status", "run_id", "label", "stra
           "extra_down_mb", "extra_up_mb", "accepted_by_client", "staleness_mean", "staleness_p95",
           "staleness_max", "host_cpu_other", "slow_rounds", "qc", "started", "finished", "error"]
 SLOW_FACTOR = 1.07
+# Asynchronous runs: per-task turnaround is noisier than a synchronous round (one client,
+# one task; on a host where the server's eval thread shares a client's physical core it
+# varies 10-40 % with an idle host), so the per-task factor is looser (Phase 4 decision).
+SLOW_FACTOR_TASK = 1.25
 
 
 def qc(run_id: str, slow_pct: float = 10.0) -> dict:
@@ -93,12 +99,13 @@ def qc(run_id: str, slow_pct: float = 10.0) -> dict:
         if len(rs) < 5:
             return {}
         unit = "tasks"
-    ref = sorted(rs)[len(rs) // 4]
-    slow = sum(r > SLOW_FACTOR * ref for r in rs)
+    ref = sorted(rs)[len(rs) // 4] if unit == "rounds" else 1.0  # tasks: already / own p25
+    factor = SLOW_FACTOR if unit == "rounds" else SLOW_FACTOR_TASK
+    slow = sum(r > factor * ref for r in rs)
     pct = 100.0 * slow / len(rs)
     what = f"{ref:.1f} s" if unit == "rounds" else "per-client p25 turnaround"
     return {"slow_rounds": f"{slow}/{len(rs)}" + ("" if unit == "rounds" else " tasks"),
-            "qc": (f"host-disturbed: {slow}/{len(rs)} {unit} > {SLOW_FACTOR}x {what}" if pct > slow_pct else "ok")}
+            "qc": (f"host-disturbed: {slow}/{len(rs)} {unit} > {factor}x {what}" if pct > slow_pct else "ok")}
 
 
 def set_path(cfg: dict, dotted: str, value) -> None:
