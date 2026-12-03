@@ -32,6 +32,17 @@ class TestBatch(unittest.TestCase):
         self.assertEqual((cfg["name"], cfg["seed"]), ("t_b", 0))
         self.assertEqual(cfg["strategy"]["client"]["local_steps"], 50)  # untouched keys kept
 
+    def test_frozen_reference(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(B, "REPO", d):
+            os.makedirs(os.path.join(d, "configs"))
+            with open(os.path.join(d, "configs", "frozen.toml"), "w") as f:
+                f.write("[fedprox]\nmu = 0.01\n")
+            with open(os.path.join(d, "configs", "base.toml"), "w") as f:
+                f.write('name = "x"\n[strategy]\nname = "fedavg"\n')
+            cfg = B.resolve({"cell": "p", "seed": 0, "config": "configs/base.toml",
+                             "set": {"strategy.name": "fedprox", "strategy.mu": "@frozen:fedprox.mu"}}, "b")
+            self.assertEqual(cfg["strategy"], {"name": "fedprox", "mu": 0.01})
+
     def test_resume_and_failed_rows_stay(self):
         with tempfile.TemporaryDirectory() as d, mock.patch.object(B, "REPO", d):
             os.makedirs(os.path.join(d, "configs"))

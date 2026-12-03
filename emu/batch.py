@@ -14,7 +14,7 @@ Batch file:
     group = "alpha0.1"          # optional: rows/plots are grouped by this
     [cells.set]                 # optional overrides, dotted paths into the config
     "strategy.name" = "fedprox"
-    "strategy.mu" = 0.01
+    "strategy.mu" = "@frozen:fedprox.mu"   # value from configs/frozen.toml (emu/freeze.py)
 
 One run at a time (memory on the dev laptop; also keeps runs from competing for CPU).
 Randomized order spreads slow drift of the host (thermal state, background load) over the
@@ -72,11 +72,22 @@ def expand(batch: dict) -> list[dict]:
     return out
 
 
+def frozen_value(ref: str):
+    """"@frozen:fedprox.mu" -> the value in configs/frozen.toml."""
+    with open(os.path.join(REPO, "configs", "frozen.toml"), "rb") as f:
+        d = tomllib.load(f)
+    for k in ref.split(":", 1)[1].split("."):
+        d = d[k]
+    return d
+
+
 def resolve(cell: dict, batch_name: str) -> dict:
     with open(os.path.join(REPO, cell["config"]), "rb") as f:
         cfg = tomllib.load(f)
     cfg = copy.deepcopy(cfg)
     for k, v in cell["set"].items():
+        if isinstance(v, str) and v.startswith("@frozen:"):
+            v = frozen_value(v)
         set_path(cfg, k, v)
     cfg["name"] = f"{batch_name}_{cell['cell']}"
     cfg["seed"] = cell["seed"]
