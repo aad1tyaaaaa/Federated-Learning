@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "milestone": "M0-A",
+  "captured_at_utc": "2026-11-27T18:28:35Z",
+  "source": "Read-only local OS inventory. Desktop Commander Remote was unavailable.",
+  "host": {
+    "os": "Linux Mint 22.3 (Ubuntu Noble base)",
+    "kernel": "Linux 7.0.0-43-generic",
+    "architecture": "x86_64",
+    "cpu": "Intel Core i5-8300H, 4 cores, 8 logical CPUs",
+    "ram_bytes": {
+      "total": 8154873856,
+      "used": 6644473856,
+      "free": 510152704,
+      "available": 1510400000
+    },
+    "swap_bytes": {
+      "total": 2147479552,
+      "used": 1826557952,
+      "free": 320921600
+    },
+    "disk": {
+      "workspace": {
+        "filesystem": "FUSE-backed NTFS",
+        "available_bytes": 412495101952
+      },
+      "root": {
+        "filesystem": "ext4",
+        "available_bytes": 67183112192
+      },
+      "var_lib": {
+        "filesystem": "ext4",
+        "available_bytes": 67183112192
+      }
+    }
+  },
+  "runtime": {
+    "docker": "not found on PATH",
+    "docker_compose": "not found on PATH",
+    "podman": "not found on PATH",
+    "cgroup_filesystem": "cgroup2fs",
+    "cgroup_controllers": ["cpuset", "cpu", "io", "memory", "hugetlb", "pids", "rdma", "misc", "dmem"],
+    "user": "uid 1000, no reported docker group"
+  },
+  "network_support": {
+    "tc": "/usr/sbin/tc",
+    "ip": "/usr/sbin/ip",
+    "modules_installed": {
+      "sch_netem": true,
+      "sch_tbf": true,
+      "ifb": true
+    },
+    "qdisc_permission_or_runtime_probe": "not tested"
+  },
+  "dependency_artifacts": {
+    "python": "3.12 candidate; exact patch and container image not resolved",
+    "flower": "1.45.0 PyPI release metadata lists CPython 3.12; runtime stack not tested",
+    "torch": "2.15.0+cpu cp312 manylinux_2_28 wheels listed for x86_64 and aarch64",
+    "torchvision": "0.29.2+cpu manylinux_2_28 wheels listed for x86_64 and aarch64; wheel is py3-none",
+    "availability": "official index listing only, no artifacts downloaded and no runtime compatibility established"
+  },
+  "approval": {
+    "dated_team_approval_for_m0_b": false,
+    "project_local_download_or_container_approval": false,
+    "privileged_qdisc_approval": false,
+    "decision": "M0-B not authorized. Stop after M0-A."
+  },
+  "changes_made": false
+}
