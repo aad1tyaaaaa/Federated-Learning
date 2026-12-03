@@ -99,14 +99,23 @@ def single(run, out):
     fig.savefig(out, dpi=110)
 
 
-def overlay(runs, out):
+def overlay(runs, out, labels=None, title=None, budget=None, ylabel="accuracy"):
+    """Accuracy vs wall clock of several runs, drawn as steps (the accuracy-time area of
+    fl/metrics.py integrates exactly this curve up to the budget)."""
     fig, ax = plt.subplots(figsize=(9, 5))
-    for r in runs:
+    for i, r in enumerate(runs):
         t, _, acc = read_eval(r)
-        ax.plot(t, acc, marker="o", ms=3, label=label(r))
-    ax.set(xlabel="wall-clock time since start (s)", ylabel="test accuracy")
+        if budget and t and t[-1] < budget:
+            t, acc = t + [budget], acc + [acc[-1]]  # held until the budget
+        ax.step(t, acc, where="post", marker="o", ms=2.5, label=labels[i] if labels else label(r))
+    if budget:
+        ax.axvline(budget, color="0.5", lw=0.8, ls="--")
+        ax.set_xlim(0, budget * 1.02)
+    ax.set(xlabel="wall-clock time since start (s)", ylabel=ylabel)
+    if title:
+        ax.set_title(title, fontsize=10)
     ax.grid(alpha=0.3)
-    ax.legend()
+    ax.legend(fontsize=8)
     fig.tight_layout()
     fig.savefig(out, dpi=110)
 
@@ -115,11 +124,16 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("runs", nargs="+")
     ap.add_argument("--out")
+    ap.add_argument("--labels", help="comma-separated, one per run (overlay)")
+    ap.add_argument("--title")
+    ap.add_argument("--budget", type=float)
+    ap.add_argument("--ylabel", default="accuracy")
     a = ap.parse_args()
-    if len(a.runs) == 1:
+    if len(a.runs) == 1 and not a.labels:
         single(a.runs[0], a.out or os.path.join(a.runs[0], "plot.png"))
     else:
-        overlay(a.runs, a.out or "comparison.png")
+        overlay(a.runs, a.out or "comparison.png", a.labels.split(",") if a.labels else None,
+                a.title, a.budget, a.ylabel)
 
 
 if __name__ == "__main__":

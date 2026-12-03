@@ -279,7 +279,9 @@ class Run:
         if None in steps:
             return None
         K = int(strat.get("client", {}).get("local_steps", 50))
-        return runlength.predict_round(steps, K, model_bytes(self.cfg.get("model", "mcmahan_cnn")),
+        # SCAFFOLD sends c with every task and dc with every update: twice the model bytes
+        factor = 2 if strat.get("name") == "scaffold" else 1
+        return runlength.predict_round(steps, K, factor * model_bytes(self.cfg.get("model", "mcmahan_cnn")),
                                        [(c.get("up"), c.get("down")) for c in self.clients_cfg])
 
     def auto_timeout(self, strat: dict) -> float:
