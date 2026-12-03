@@ -1,0 +1,405 @@
+{
+ "schema_version": 1,
+ "phase": "0",
+ "captured_utc": "2026-12-03",
+ "git": {
+  "commit": "bb0afc4",
+  "dirty": true,
+  "note": "Phase 0 scripts (docker/, scripts/) were uncommitted while running; committed in the Phase 0 commit."
+ },
+ "host": {
+  "os": "Linux Mint 22.3 (Zena), Ubuntu noble base",
+  "kernel": "7.0.0-44-generic",
+  "cpu": "Intel Core i5-8300H, 4 cores / 8 threads (logical n and n+4 share core n)",
+  "mem_total_mib": 7777,
+  "mem_available_mib_at_start": 3504,
+  "swap_mib": 2047,
+  "swap_used_mib": 0,
+  "disk": {
+   "/ (ext4)": "117G, 60G free",
+   "/media/ved/Data (NTFS, fuseblk)": "401G, 384G free"
+  },
+  "cgroup": {
+   "version": 2,
+   "controllers": "cpuset cpu io memory hugetlb pids rdma misc dmem",
+   "root_subtree_control": "cpu memory pids"
+  },
+  "cpufreq": {
+   "driver": "intel_pstate",
+   "governor": "powersave",
+   "epp": "power",
+   "power_profile": "power-saver",
+   "no_turbo": 1,
+   "freq_range_mhz": [
+    800,
+    2300
+   ],
+   "ac_power": true
+  },
+  "kernel_modules": {
+   "sch_netem": "module (=m), autoloaded by container tc",
+   "sch_tbf": "module, autoloaded",
+   "ifb": "module, autoloaded"
+  },
+  "python": "3.12.3",
+  "git": "2.43.0",
+  "host_iperf3": "not installed (used in container)"
+ },
+ "docker": {
+  "engine": "29.10.1 (docker-ce from download.docker.com, suite noble)",
+  "containerd": "v2.4.2",
+  "mode": "rootful",
+  "cgroup_driver": "systemd",
+  "storage": "overlayfs",
+  "data_root": "/var/lib/docker",
+  "context": "default",
+  "user_actions": [
+   "sudo systemctl unmask docker.service docker.socket containerd.service",
+   "sudo systemctl enable --now containerd.service docker.socket docker.service",
+   "sudo usermod -aG docker ved"
+  ],
+  "images": {
+   "fl6g-nettools:p0": {
+    "base": "alpine 3.20.10",
+    "iproute2": "6.9.0",
+    "iperf3": "3.17.1",
+    "iputils": "20240117",
+    "size": "16.6MB"
+   },
+   "fl6g-torch:p0": {
+    "base": "python:3.12-slim",
+    "python": "3.12.16",
+    "torch": "2.15.0+cpu",
+    "numpy": "2.5.5",
+    "size": "1.5GB"
+   }
+  }
+ },
+ "netem": {
+  "setup": "2 containers on user bridge p0-net, --cap-add NET_ADMIN, qdisc on A eth0 egress",
+  "baseline_ping": {
+   "count": 100,
+   "loss_pct": 0,
+   "rtt_avg_ms": 0.1,
+   "rtt_mdev_ms": 0.028
+  },
+  "delay100_loss2": {
+   "cmd": "tc qdisc replace dev eth0 root handle 1: netem delay 100ms loss 2%",
+   "count": 500,
+   "received": 485,
+   "loss_pct": 3.0,
+   "rtt_min_ms": 100.086,
+   "rtt_avg_ms": 100.158,
+   "rtt_max_ms": 100.417,
+   "pass": true
+  },
+  "baseline_iperf3_mbps": 22628,
+  "tbf_10mbit": {
+   "cmd": "tc qdisc replace dev eth0 root tbf rate 10mbit burst 32kbit latency 400ms",
+   "iperf3_sender_mbps": 10.2,
+   "iperf3_receiver_mbps": 9.47,
+   "pass": true
+  },
+  "netem50_tbf5": {
+   "cmds": [
+    "tc qdisc replace dev eth0 root handle 1: netem delay 50ms",
+    "tc qdisc add dev eth0 parent 1:1 handle 10: tbf rate 5mbit burst 32kbit latency 400ms"
+   ],
+   "rtt_avg_ms": 50.154,
+   "iperf3_receiver_mbps": 4.67,
+   "pass": true
+  },
+  "ifb_in_container": "ok",
+  "cleanup": "containers and network removed"
+ },
+ "cgroups": {
+  "cmd": "docker run --cpus 0.5 --memory 512m --cpuset-cpus 0,1",
+  "cpu.max": "50000 100000",
+  "memory.max": "536870912",
+  "memory.swap.max": "536870912",
+  "cpuset.cpus.effective": "0-1",
+  "pass": true,
+  "note": "memory.swap.max defaults to = --memory (container may use 2x RAM incl. swap); always pass --memory-swap equal to --memory."
+ },
+ "benchmark": {
+  "model": "McMahan et al. 2017 CNN (2x conv5x5 32/64 + FC512 + FC10)",
+  "n_params": 1663370,
+  "model_bytes_fp32": 6653480,
+  "batch": 32,
+  "optimizer": "SGD lr 0.05",
+  "client_samples": 15000,
+  "measure_seconds": 25,
+  "cpufreq_profile_during_runs": "power-saver (no_turbo)",
+  "cpu2_mhz_sampled": {
+   "cpus=1.0": "2299-2300",
+   "cpus=0.5": "800-900"
+  },
+  "runs": [
+   {
+    "label": "isolated cpus=none",
+    "torch": "2.15.0+cpu",
+    "threads": 1,
+    "batch": 32,
+    "n_params": 1663370,
+    "model_bytes_fp32": 6653480,
+    "steps_measured": 337,
+    "wall_s": 25.016,
+    "step_ms_mean": 74.23,
+    "step_ms_median": 73.15,
+    "step_ms_p90": 81.32,
+    "step_ms_max": 118.98,
+    "samples_per_s": 431.1,
+    "epoch_s_est": 34.8,
+    "eval_2000_s": 1.986,
+    "rss_mb_after_import": 221.5,
+    "rss_mb_after_data": 274.7,
+    "peak_rss_mb": 498.9,
+    "cgroup": {
+     "cpu.max": "max 100000",
+     "cpuset.cpus.effective": "2",
+     "memory.max": "1073741824",
+     "memory.peak_mb": 472.4,
+     "nr_throttled_during": 0,
+     "throttled_ms_during": 0.0
+    }
+   },
+   {
+    "label": "isolated cpus=1.0",
+    "torch": "2.15.0+cpu",
+    "threads": 1,
+    "batch": 32,
+    "n_params": 1663370,
+    "model_bytes_fp32": 6653480,
+    "steps_measured": 378,
+    "wall_s": 25.008,
+    "step_ms_mean": 66.16,
+    "step_ms_median": 65.55,
+    "step_ms_p90": 68.78,
+    "step_ms_max": 75.63,
+    "samples_per_s": 483.7,
+    "epoch_s_est": 31.0,
+    "eval_2000_s": 1.966,
+    "rss_mb_after_import": 222.8,
+    "rss_mb_after_data": 276.0,
+    "peak_rss_mb": 492.3,
+    "cgroup": {
+     "cpu.max": "100000 100000",
+     "cpuset.cpus.effective": "2",
+     "memory.max": "1073741824",
+     "memory.peak_mb": 409.6,
+     "nr_throttled_during": 1,
+     "throttled_ms_during": 1.0
+    }
+   },
+   {
+    "label": "isolated cpus=0.5",
+    "torch": "2.15.0+cpu",
+    "threads": 1,
+    "batch": 32,
+    "n_params": 1663370,
+    "model_bytes_fp32": 6653480,
+    "steps_measured": 71,
+    "wall_s": 25.029,
+    "step_ms_mean": 352.52,
+    "step_ms_median": 371.3,
+    "step_ms_p90": 385.71,
+    "step_ms_max": 399.39,
+    "samples_per_s": 90.8,
+    "epoch_s_est": 165.3,
+    "eval_2000_s": 10.208,
+    "rss_mb_after_import": 222.8,
+    "rss_mb_after_data": 276.0,
+    "peak_rss_mb": 489.3,
+    "cgroup": {
+     "cpu.max": "50000 100000",
+     "cpuset.cpus.effective": "2",
+     "memory.max": "1073741824",
+     "memory.peak_mb": 396.2,
+     "nr_throttled_during": 250,
+     "throttled_ms_during": 12484.1
+    }
+   },
+   {
+    "label": "isolated cpus=0.25",
+    "torch": "2.15.0+cpu",
+    "threads": 1,
+    "batch": 32,
+    "n_params": 1663370,
+    "model_bytes_fp32": 6653480,
+    "steps_measured": 33,
+    "wall_s": 25.484,
+    "step_ms_mean": 772.25,
+    "step_ms_median": 795.72,
+    "step_ms_p90": 802.16,
+    "step_ms_max": 889.61,
+    "samples_per_s": 41.4,
+    "epoch_s_est": 362.2,
+    "eval_2000_s": 20.697,
+    "rss_mb_after_import": 222.8,
+    "rss_mb_after_data": 276.0,
+    "peak_rss_mb": 493.1,
+    "cgroup": {
+     "cpu.max": "25000 100000",
+     "cpuset.cpus.effective": "2",
+     "memory.max": "1073741824",
+     "memory.peak_mb": 400.1,
+     "nr_throttled_during": 255,
+     "throttled_ms_during": 19093.8
+    }
+   },
+   {
+    "label": "isolated cpus=1.0 unpinned threads=8",
+    "torch": "2.15.0+cpu",
+    "threads": 8,
+    "batch": 32,
+    "n_params": 1663370,
+    "model_bytes_fp32": 6653480,
+    "steps_measured": 44,
+    "wall_s": 25.305,
+    "step_ms_mean": 575.11,
+    "step_ms_median": 592.18,
+    "step_ms_p90": 609.66,
+    "step_ms_max": 700.58,
+    "samples_per_s": 55.6,
+    "epoch_s_est": 269.7,
+    "eval_2000_s": 11.493,
+    "rss_mb_after_import": 223.2,
+    "rss_mb_after_data": 276.4,
+    "peak_rss_mb": 492.2,
+    "cgroup": {
+     "cpu.max": "100000 100000",
+     "cpuset.cpus.effective": "0-7",
+     "memory.max": "1073741824",
+     "memory.peak_mb": 402.0,
+     "nr_throttled_during": 253,
+     "throttled_ms_during": 175794.7
+    }
+   },
+   {
+    "label": "concurrent c0 cpus=1.0 cpuset=0",
+    "torch": "2.15.0+cpu",
+    "threads": 1,
+    "batch": 32,
+    "n_params": 1663370,
+    "model_bytes_fp32": 6653480,
+    "steps_measured": 305,
+    "wall_s": 25.015,
+    "step_ms_mean": 82.01,
+    "step_ms_median": 81.52,
+    "step_ms_p90": 87.75,
+    "step_ms_max": 124.43,
+    "samples_per_s": 390.2,
+    "epoch_s_est": 38.5,
+    "eval_2000_s": 2.273,
+    "rss_mb_after_import": 223.0,
+    "rss_mb_after_data": 276.1,
+    "peak_rss_mb": 502.6,
+    "cgroup": {
+     "cpu.max": "100000 100000",
+     "cpuset.cpus.effective": "0",
+     "memory.max": "805306368",
+     "memory.peak_mb": 409.7,
+     "nr_throttled_during": 0,
+     "throttled_ms_during": 0.0
+    }
+   },
+   {
+    "label": "concurrent c1 cpus=0.5 cpuset=1",
+    "torch": "2.15.0+cpu",
+    "threads": 1,
+    "batch": 32,
+    "n_params": 1663370,
+    "model_bytes_fp32": 6653480,
+    "steps_measured": 145,
+    "wall_s": 25.232,
+    "step_ms_mean": 174.01,
+    "step_ms_median": 179.31,
+    "step_ms_p90": 189.43,
+    "step_ms_max": 390.59,
+    "samples_per_s": 183.9,
+    "epoch_s_est": 81.6,
+    "eval_2000_s": 8.47,
+    "rss_mb_after_import": 221.6,
+    "rss_mb_after_data": 274.8,
+    "peak_rss_mb": 543.9,
+    "cgroup": {
+     "cpu.max": "50000 100000",
+     "cpuset.cpus.effective": "1",
+     "memory.max": "805306368",
+     "memory.peak_mb": 455.5,
+     "nr_throttled_during": 252,
+     "throttled_ms_during": 12582.1
+    }
+   },
+   {
+    "label": "concurrent c2 cpus=0.5 cpuset=2",
+    "torch": "2.15.0+cpu",
+    "threads": 1,
+    "batch": 32,
+    "n_params": 1663370,
+    "model_bytes_fp32": 6653480,
+    "steps_measured": 142,
+    "wall_s": 25.084,
+    "step_ms_mean": 176.65,
+    "step_ms_median": 181.44,
+    "step_ms_p90": 188.86,
+    "step_ms_max": 389.56,
+    "samples_per_s": 181.2,
+    "epoch_s_est": 82.8,
+    "eval_2000_s": 8.921,
+    "rss_mb_after_import": 223.2,
+    "rss_mb_after_data": 276.3,
+    "peak_rss_mb": 492.4,
+    "cgroup": {
+     "cpu.max": "50000 100000",
+     "cpuset.cpus.effective": "2",
+     "memory.max": "805306368",
+     "memory.peak_mb": 399.4,
+     "nr_throttled_during": 251,
+     "throttled_ms_during": 12537.6
+    }
+   },
+   {
+    "label": "concurrent c3 cpus=0.25 cpuset=3",
+    "torch": "2.15.0+cpu",
+    "threads": 1,
+    "batch": 32,
+    "n_params": 1663370,
+    "model_bytes_fp32": 6653480,
+    "steps_measured": 51,
+    "wall_s": 25.68,
+    "step_ms_mean": 503.52,
+    "step_ms_median": 600.14,
+    "step_ms_p90": 704.51,
+    "step_ms_max": 792.36,
+    "samples_per_s": 63.6,
+    "epoch_s_est": 236.2,
+    "eval_2000_s": 21.097,
+    "rss_mb_after_import": 222.9,
+    "rss_mb_after_data": 276.1,
+    "peak_rss_mb": 493.2,
+    "cgroup": {
+     "cpu.max": "25000 100000",
+     "cpuset.cpus.effective": "3",
+     "memory.max": "805306368",
+     "memory.peak_mb": 437.3,
+     "nr_throttled_during": 257,
+     "throttled_ms_during": 19240.3
+    }
+   }
+  ]
+ },
+ "memory_estimate": {
+  "client_peak_rss_mb": "490-545",
+  "client_steady_rss_mb": "80-300 (docker stats mid-run)",
+  "server_est_mb": "~550 (same torch import + test set + a few 6.6 MB model copies)",
+  "total_peak_est_mb": "~2750 if all 5 processes peak together; ~1500 steady",
+  "observed_4_clients_available_drop_mb": 699,
+  "verdict": "fits with ~3.5 GB available; tight if browser/IDE grow"
+ },
+ "failures_and_issues": [
+  "CPU frequency scaling: power-saver profile drops throttled cores to 800-900 MHz -> quota-to-speed is nonlinear and load-dependent (isolated cpus=0.5 was 5.3x slower than 1.0, not 2x).",
+  "Unpinned --cpus 1.0 with torch default 8 threads: 575 ms/step vs 66 ms pinned/1 thread (heavy CFS throttling).",
+  "Phase0 net script's lsmod check reported modules not loaded; /proc/modules shows them loaded. Script fixed."
+ ]
+}
