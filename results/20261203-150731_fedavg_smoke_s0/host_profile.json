@@ -1,0 +1,139 @@
+{
+ "hostname": "ved-Predator-PH315-51",
+ "os": {
+  "pretty": "Linux Mint 22.3",
+  "id": "linuxmint",
+  "codename": "noble",
+  "kernel": "7.0.0-44-generic",
+  "arch": "x86_64"
+ },
+ "cpu": {
+  "model": "Intel(R) Core(TM) i5-8300H CPU @ 2.30GHz",
+  "logical": 8,
+  "physical": 4,
+  "hybrid": false
+ },
+ "topology": {
+  "online": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ],
+  "hybrid": false,
+  "physical_cores": [
+   {
+    "package": 0,
+    "core_id": 0,
+    "cpus": [
+     0,
+     4
+    ],
+    "type": "uniform",
+    "max_mhz": 2300
+   },
+   {
+    "package": 0,
+    "core_id": 1,
+    "cpus": [
+     1,
+     5
+    ],
+    "type": "uniform",
+    "max_mhz": 2300
+   },
+   {
+    "package": 0,
+    "core_id": 2,
+    "cpus": [
+     2,
+     6
+    ],
+    "type": "uniform",
+    "max_mhz": 2300
+   },
+   {
+    "package": 0,
+    "core_id": 3,
+    "cpus": [
+     3,
+     7
+    ],
+    "type": "uniform",
+    "max_mhz": 2300
+   }
+  ]
+ },
+ "memory_mib": {
+  "MemTotal": 7777,
+  "MemAvailable": 3946,
+  "SwapTotal": 2047,
+  "SwapFree": 709
+ },
+ "cpufreq": {
+  "driver": "intel_pstate",
+  "governor": "powersave",
+  "epp": "power",
+  "no_turbo": "1",
+  "boost": null,
+  "min_perf_pct": "20",
+  "power_profile": "power-saver",
+  "platform_profile": null,
+  "on_ac": true
+ },
+ "cgroup": {
+  "v2": true,
+  "controllers": "cpuset cpu io memory hugetlb pids rdma misc dmem"
+ },
+ "kernel_modules": {
+  "sch_netem": {
+   "config": "m",
+   "loaded": true
+  },
+  "sch_tbf": {
+   "config": "m",
+   "loaded": true
+  },
+  "ifb": {
+   "config": "m",
+   "loaded": true
+  },
+  "sch_htb": {
+   "config": "m",
+   "loaded": false
+  }
+ },
+ "docker": {
+  "installed": true,
+  "client": "29.10.1",
+  "context": "default",
+  "server": "29.10.1",
+  "cgroup_driver": "systemd",
+  "cgroup_version": "2",
+  "storage": "overlayfs",
+  "data_root": "/var/lib/docker",
+  "os": "Linux Mint 22.3",
+  "security": "name=apparmor,profile=default,name=seccomp,profile=builtin,name=cgroupns",
+  "rootless": false,
+  "docker_desktop": false
+ },
+ "python": "3.12.3",
+ "placement": {
+  "n_clients": 4,
+  "clients_cpuset": [
+   "0",
+   "1",
+   "2",
+   "3"
+  ],
+  "server_cpuset": "4,5,6,7",
+  "bench_cpuset": "0",
+  "warnings": [
+   "exactly as many physical cores as clients: server and OS share client cores' SMT siblings (or the clients' cores, if no SMT)"
+  ]
+ }
+}

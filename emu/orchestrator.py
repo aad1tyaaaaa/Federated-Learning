@@ -48,8 +48,9 @@ def dexec(container: str, cmd: list[str], check=True, timeout=60) -> str:
 def git_info() -> dict:
     def g(*a):
         return sh(["git", "-C", REPO, *a], check=False).stdout.strip()
-    return {"commit": g("rev-parse", "HEAD"), "dirty": bool(g("status", "--porcelain")),
-            "dirty_files": g("status", "--porcelain").splitlines()[:50]}
+    # results/ is excluded: the run's own output directory would otherwise mark every run dirty.
+    status = g("status", "--porcelain", "--", ".", ":(exclude)results")
+    return {"commit": g("rev-parse", "HEAD"), "dirty": bool(status), "dirty_files": status.splitlines()[:50]}
 
 
 def ping_stats(text: str) -> dict:

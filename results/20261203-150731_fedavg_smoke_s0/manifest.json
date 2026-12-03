@@ -1,0 +1,247 @@
+{
+ "run_id": "20261203-150731_fedavg_smoke_s0",
+ "warnings": [
+  "exactly as many physical cores as clients: server and OS share client cores' SMT siblings (or the clients' cores, if no SMT)",
+  "CPU power profile power-saver/epp power: quotas are not comparable to runs under another profile (see docs/TARGET_HOST.md)",
+  "CPU quotas taken from `speed` without calibration"
+ ],
+ "git": {
+  "commit": "ae0c969e29365f23969a1f95ca2a7332d9ff9de9",
+  "dirty": true,
+  "dirty_files": [
+   "?? results/20261203-150731_fedavg_smoke_s0/"
+  ]
+ },
+ "placement": {
+  "n_clients": 4,
+  "clients_cpuset": [
+   "0",
+   "1",
+   "2",
+   "3"
+  ],
+  "server_cpuset": "4,5,6,7",
+  "bench_cpuset": "0",
+  "warnings": [
+   "exactly as many physical cores as clients: server and OS share client cores' SMT siblings (or the clients' cores, if no SMT)"
+  ]
+ },
+ "cpufreq": {
+  "driver": "intel_pstate",
+  "governor": "powersave",
+  "epp": "power",
+  "no_turbo": "1",
+  "boost": null,
+  "min_perf_pct": "20",
+  "power_profile": "power-saver",
+  "platform_profile": null,
+  "on_ac": true
+ },
+ "image": {
+  "name": "fl6g-torch:p1",
+  "id": "sha256:2dd20736d957b8b61b8beaebe91a39bf9aa881b82d75ade061cd248a1b8d8dcf"
+ },
+ "server": {
+  "container": "fl6g-150731-server",
+  "cpuset": "4,5,6,7",
+  "cgroup": {
+   "cpu.max": "max 100000",
+   "memory.max": "1073741824",
+   "cpuset.cpus.effective": "4-7"
+  }
+ },
+ "clients": [
+  {
+   "cid": 0,
+   "container": "fl6g-150731-c0",
+   "cpuset": "0",
+   "cpus": 1.0,
+   "cpus_source": "speed (uncalibrated)",
+   "memory": "768m",
+   "up": null,
+   "down": null,
+   "link": "up[none] down[none]",
+   "qdisc": [
+    "qdisc noqueue 0: dev lo root refcnt 2 ",
+    "qdisc noqueue 0: dev eth0 root refcnt 2 ",
+    "qdisc ingress ffff: dev eth0 parent ffff:fff1 ---------------- ",
+    "qdisc fq_codel 0: dev ifb0 root refcnt 2 limit 10240p flows 1024 quantum 1514 target 5ms interval 100ms memory_limit 32Mb ecn drop_batch 64"
+   ],
+   "cgroup": {
+    "cpu.max": "100000 100000",
+    "memory.max": "805306368",
+    "memory.swap.max": "0",
+    "cpuset.cpus.effective": "0"
+   },
+   "ping": {
+    "sent": 20,
+    "received": 20,
+    "loss_pct": 0.0,
+    "rtt_min_ms": 0.092,
+    "rtt_avg_ms": 0.105,
+    "rtt_max_ms": 0.161,
+    "rtt_mdev_ms": 0.016
+   },
+   "rtt_expected_ms": 0.0
+  },
+  {
+   "cid": 1,
+   "container": "fl6g-150731-c1",
+   "cpuset": "1",
+   "cpus": 0.75,
+   "cpus_source": "speed (uncalibrated)",
+   "memory": "768m",
+   "up": {
+    "delay_ms": 10
+   },
+   "down": {
+    "delay_ms": 10
+   },
+   "link": "up[10ms] down[10ms]",
+   "qdisc": [
+    "qdisc noqueue 0: dev lo root refcnt 2 ",
+    "qdisc netem 1: dev eth0 root refcnt 9 limit 10000 delay 10ms seed 5021903936205873985",
+    "qdisc ingress ffff: dev eth0 parent ffff:fff1 ---------------- ",
+    "qdisc netem 1: dev ifb0 root refcnt 2 limit 10000 delay 10ms seed 7481595819703796256"
+   ],
+   "cgroup": {
+    "cpu.max": "75000 100000",
+    "memory.max": "805306368",
+    "memory.swap.max": "0",
+    "cpuset.cpus.effective": "1"
+   },
+   "ping": {
+    "sent": 20,
+    "received": 20,
+    "loss_pct": 0.0,
+    "rtt_min_ms": 20.142,
+    "rtt_avg_ms": 20.211,
+    "rtt_max_ms": 20.306,
+    "rtt_mdev_ms": 0.04
+   },
+   "rtt_expected_ms": 20.0
+  },
+  {
+   "cid": 2,
+   "container": "fl6g-150731-c2",
+   "cpuset": "2",
+   "cpus": 0.5,
+   "cpus_source": "speed (uncalibrated)",
+   "memory": "768m",
+   "up": {
+    "delay_ms": 25,
+    "rate_mbit": 20
+   },
+   "down": {
+    "delay_ms": 25,
+    "rate_mbit": 20
+   },
+   "link": "up[25ms 20Mbit] down[25ms 20Mbit]",
+   "qdisc": [
+    "qdisc noqueue 0: dev lo root refcnt 2 ",
+    "qdisc netem 1: dev eth0 root refcnt 9 limit 10000 delay 25ms seed 6348516780138757363",
+    "qdisc tbf 10: dev eth0 parent 1:1 rate 20Mbit burst 4Kb lat 400ms ",
+    "qdisc ingress ffff: dev eth0 parent ffff:fff1 ---------------- ",
+    "qdisc netem 1: dev ifb0 root refcnt 2 limit 10000 delay 25ms seed 11828156369054012179",
+    "qdisc tbf 10: dev ifb0 parent 1:1 rate 20Mbit burst 4Kb lat 400ms"
+   ],
+   "cgroup": {
+    "cpu.max": "50000 100000",
+    "memory.max": "805306368",
+    "memory.swap.max": "0",
+    "cpuset.cpus.effective": "2"
+   },
+   "ping": {
+    "sent": 20,
+    "received": 20,
+    "loss_pct": 0.0,
+    "rtt_min_ms": 50.191,
+    "rtt_avg_ms": 50.245,
+    "rtt_max_ms": 50.355,
+    "rtt_mdev_ms": 0.037
+   },
+   "rtt_expected_ms": 50.0,
+   "udp_up_mbps": 19.16,
+   "tcp_up_mbps": 17.94,
+   "udp_down_mbps": 19.44,
+   "tcp_down_mbps": 18.17
+  },
+  {
+   "cid": 3,
+   "container": "fl6g-150731-c3",
+   "cpuset": "3",
+   "cpus": 0.25,
+   "cpus_source": "speed (uncalibrated)",
+   "memory": "768m",
+   "up": {
+    "delay_ms": 50,
+    "loss_pct": 1.0,
+    "rate_mbit": 5
+   },
+   "down": {
+    "delay_ms": 50,
+    "rate_mbit": 10
+   },
+   "link": "up[50ms loss 1.0% 5Mbit] down[50ms 10Mbit]",
+   "qdisc": [
+    "qdisc noqueue 0: dev lo root refcnt 2 ",
+    "qdisc netem 1: dev eth0 root refcnt 9 limit 10000 delay 50ms loss 1% seed 1547245997437968917",
+    "qdisc tbf 10: dev eth0 parent 1:1 rate 5Mbit burst 4Kb lat 400ms ",
+    "qdisc ingress ffff: dev eth0 parent ffff:fff1 ---------------- ",
+    "qdisc netem 1: dev ifb0 root refcnt 2 limit 10000 delay 50ms seed 1471198197074932655",
+    "qdisc tbf 10: dev ifb0 parent 1:1 rate 10Mbit burst 4Kb lat 400ms"
+   ],
+   "cgroup": {
+    "cpu.max": "25000 100000",
+    "memory.max": "805306368",
+    "memory.swap.max": "0",
+    "cpuset.cpus.effective": "3"
+   },
+   "ping": {
+    "sent": 20,
+    "received": 19,
+    "loss_pct": 5.0,
+    "rtt_min_ms": 100.173,
+    "rtt_avg_ms": 100.235,
+    "rtt_max_ms": 100.352,
+    "rtt_mdev_ms": 0.04
+   },
+   "rtt_expected_ms": 100.0,
+   "udp_up_mbps": 4.73,
+   "tcp_up_mbps": 2.37,
+   "udp_down_mbps": 9.73,
+   "tcp_down_mbps": 8.74
+  }
+ ],
+ "verification_failures": [],
+ "start_signal_unix": 1796290744.4787416,
+ "server_exit_code": 0,
+ "exit": {
+  "fl6g-150731-server": [
+   "exited",
+   "0",
+   "false"
+  ],
+  "fl6g-150731-c0": [
+   "exited",
+   "0",
+   "false"
+  ],
+  "fl6g-150731-c1": [
+   "exited",
+   "0",
+   "false"
+  ],
+  "fl6g-150731-c2": [
+   "exited",
+   "0",
+   "false"
+  ],
+  "fl6g-150731-c3": [
+   "exited",
+   "0",
+   "false"
+  ]
+ },
+ "finished_unix": 1796291292.7855852
+}

@@ -1,0 +1,77 @@
+{
+ "dataset": "fashion-mnist",
+ "n_clients": 4,
+ "alpha": 0.5,
+ "seed": 0,
+ "method": "Dirichlet per class (Hsu et al. 2019)",
+ "clients": [
+  {
+   "client": 0,
+   "n_samples": 8605,
+   "label_counts": [
+    136,
+    982,
+    706,
+    1,
+    726,
+    1086,
+    527,
+    1124,
+    3286,
+    31
+   ],
+   "indices_sha256": "f89bf1ed3a53fdbd"
+  },
+  {
+   "client": 1,
+   "n_samples": 21298,
+   "label_counts": [
+    386,
+    5010,
+    754,
+    4886,
+    2704,
+    1773,
+    4723,
+    131,
+    28,
+    903
+   ],
+   "indices_sha256": "4d154e75c1f95aa1"
+  },
+  {
+   "client": 2,
+   "n_samples": 16778,
+   "label_counts": [
+    777,
+    0,
+    1986,
+    894,
+    1982,
+    2107,
+    266,
+    3656,
+    1162,
+    3948
+   ],
+   "indices_sha256": "20385e97fb8d41ec"
+  },
+  {
+   "client": 3,
+   "n_samples": 13319,
+   "label_counts": [
+    4701,
+    8,
+    2554,
+    219,
+    588,
+    1034,
+    484,
+    1089,
+    1524,
+    1118
+   ],
+   "indices_sha256": "472a66ead5381047"
+  }
+ ]
+}

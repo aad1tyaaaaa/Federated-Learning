@@ -1,0 +1,38 @@
+{
+ "run_id": "20261203-150731_fedavg_smoke_s0",
+ "strategy": {
+  "name": "fedavg",
+  "params": {
+   "name": "fedavg",
+   "rounds": 8,
+   "fraction": 1.0,
+   "client": {
+    "lr": 0.05,
+    "batch_size": 32,
+    "local_steps": 50
+   }
+  }
+ },
+ "stop_reason": "rounds_done",
+ "versions": 8,
+ "t_end_s": 541.026,
+ "t_start_unix": 1796290744.5482256,
+ "counters": {
+  "joins": 4,
+  "dispatched": 32,
+  "accepted": 32,
+  "commits": 8,
+  "leaves": 4
+ },
+ "bytes_sent": 212926699,
+ "bytes_recv": 212924735,
+ "model_bytes": 6653480,
+ "final_accuracy": 0.7592,
+ "best_accuracy": 0.7592,
+ "server_cgroup": {
+  "memory_peak_mb": 544.4,
+  "cpu_usage_s": 164.97,
+  "nr_throttled": 0,
+  "throttled_s": 0.0
+ }
+}

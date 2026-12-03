@@ -1,0 +1,25 @@
+{
+ "run_id": "20261203-150731_fedavg_smoke_s0",
+ "seed": 0,
+ "model": "mcmahan_cnn",
+ "listen": "0.0.0.0:7000",
+ "min_clients": 4,
+ "start_file": "/out/control/start",
+ "max_wall_s": 1800,
+ "out_dir": "/out",
+ "strategy": {
+  "name": "fedavg",
+  "rounds": 8,
+  "fraction": 1.0,
+  "client": {
+   "lr": 0.05,
+   "batch_size": 32,
+   "local_steps": 50
+  }
+ },
+ "eval": {
+  "raw_dir": "/data/fashion-mnist",
+  "samples": 10000,
+  "threads": 2
+ }
+}
