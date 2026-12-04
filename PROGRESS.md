@@ -1142,3 +1142,109 @@ Tests: 130 pass (container).
 3. FedAvg's runs are also flagged by the compute QC on this laptop (c0 placement); on the
    target, if the flag persists for > 4-core hosts, should the factor 1.25 be revisited
    before the final blocks?
+
+## Phase 6A: target host (Multipass VM on macOS) - Phase 0 green, calibration BLOCKED (2026-12-04)
+
+**Goal:** stand up the target host per docs/TARGET_HOST.md, add VM steal-time QC, run the
+Phase 0 checks and calibration, estimate machine time. Target: Ubuntu 24.04 Multipass VM on
+an Intel i9-9880H MacBook Pro (8 physical / 16 logical cores, 16 GB).
+
+**Outcome: the VM cannot calibrate CPU-throttled presets. Recommend the final matrix runs
+on the dev laptop.** Phase 0 passes and the tbf fix (fcd433f) is worth keeping on any host.
+
+**1. Phase 0 initially FAILED: tbf delivered ~45 % of its configured rate**
+
+`tbf_rate` (10 Mbit -> 4.53) and `netem_tbf_chain` (5 Mbit -> 2.97) failed. tbf needs
+burst >= rate / HZ; under a hypervisor the guest timers are coarser, the bucket underfills
+and the link settles below its rate. Measured configured vs achieved (iperf3):
+
+    burst      2 Mbit   5 Mbit   10 Mbit   50 Mbit
+     4096 B      95 %     94 %      62 %      19 %
+     6250 B      92 %     93 %      90 %      29 %
+    32768 B      94 %     95 %      96 %      95 %
+
+Fixed in fcd433f: `tbf_burst_bytes` 4 ms / 4 KiB floor -> 25 ms / 32 KiB floor;
+`scripts/phase0_net.sh` had a hardcoded `burst 32kbit`, which is 32 kilobits = 4096 B (not
+32 KB) and so was below even the old library value. Phase 0 is now green on all 11 required
+checks (tbf 9.42 Mbit, chain 4.73 Mbit / 53.6 ms, netem 101.9 ms / 1.6 % loss); 130/130 tests.
+
+**Note for the planner:** this changes shaping on EVERY host, so the dev laptop should re-run
+Phase 0 to confirm it stays green; all DEV results to date used the old burst. Separately,
+`links.verify()` only checks the tc config readback, never achieved throughput - which is why
+a link at 55 % of its configured rate passed verification until now. A per-batch iperf3
+spot-check would close that hole.
+
+**2. VM steal-time QC (planner item 2) is IMPOSSIBLE as specified**
+
+/proc/stat steal stays at exactly 0 even with the VM (12 burners) and macOS (16 burners)
+saturated simultaneously: QEMU under macOS Hypervisor.framework never exposes KVM steal
+accounting. A `mean steal > 5 %` rule would read 0 forever and never fire. NOT implemented;
+implementing it would have given false assurance.
+
+Working substitute, measured (costs no CPU, unlike a spin probe which would contaminate the
+timings it protects): sleep-overshoot tail over 50 ms sleeps.
+
+    macOS idle:    p90  4.6 ms   max  17.6 ms
+    macOS loaded:  p90 17.0 ms   max 135.6 ms
+    recovered:     p90  5.3 ms   max  21.1 ms
+
+The median barely moves; the signal is entirely in the tail, so any threshold must be on
+p90/max, not mean. Awaiting the planner's decision before implementing.
+
+**3. Calibration BLOCKED: cgroup CPU throttling is not stable under the hypervisor**
+
+Three attempts, two VM sizings. Residual error per client (gate: +-5 %):
+
+| attempt | vCPUs | t_ref | homogeneous | mild | severe |
+|---|---|---|---|---|---|
+| 1 | 12 | 94.07 ms | ok | ok | FAIL [0.0, 11.8, 11.1, 2.7] % |
+| 2 | 12 | 121.95 ms | ok | ok | FAIL [0.0, 2.5, 4.2, 6.3] % |
+| 3 | 6 | 87.6 ms | ok | FAIL [-0.4, 0.4, 5.4, -25.1] % | FAIL [0.0, -8.0, 63.5, -55.5] % |
+
+Fewer vCPUs made it worse. t_ref itself moved 94.07 -> 121.95 ms (30 %) between two runs ten
+minutes apart. Sweeps were non-monotonic (attempt 2 slot 0: quota 0.25 -> 924 ms, 0.12 ->
+1193 ms, 0.08 -> 900 ms: less CPU, faster result). Identical quotas gave slowdowns 4.39 /
+5.72 / 6.54 on repeat.
+
+**Root cause, isolated.** Same container, same cpuset, back-to-back repeats of the Phase 0
+bench:
+
+    quota 1.0 (unthrottled):  63.17, 64.24, 64.58 ms  -> spread  2.2 %
+    quota 0.25 (throttled):  493.78, 302.32, 198.10 ms -> spread 89.2 %
+
+The VM is NOT generally unstable - unthrottled measurement is well within gate. It is cgroup
+CPU throttling that is unstable: CFS bandwidth control meters quota against 100 ms windows of
+real time, and when the host deschedules a vCPU the guest's elapsed time diverges from CPU
+actually received, so quota is charged erratically. The lower the quota, the worse the noise.
+This matches every observation: homogeneous (quotas ~1.0) always passed, mild (0.5 / 0.2)
+sometimes, severe (to 0.08) never.
+
+Since per-container quotas are the entire mechanism for system heterogeneity, the mild and
+severe presets - and therefore the system block and the combined block - are not measurable
+on this VM at any sizing.
+
+**4. Machine time (if a target is chosen)**
+
+Dev-laptop estimate stands at 35.1 h for 161 runs (t_ref 89.5 ms). The VM measured t_ref
+87.6-121.95 ms, i.e. the same or slower, so it offers no speed advantage even setting the
+calibration failure aside. Cuts A-D give ~29.7 h. Runs cannot be parallelised: one run needs
+4 isolated client cores plus the server (5-6 physical cores), this host has 8, and
+`emu/hostload.py` excludes container processes from the interference count, so a concurrent
+run would corrupt timings without ever tripping QC.
+
+**Decisions made unattended**
+1. VM sized 12 vCPU / 12 GB per the planner, later tested at 6 (worse), restored to 12.
+2. tbf burst raised to 25 ms / 32 KiB floor rather than a VM-only override, so one code path
+   serves both hosts; bare metal needs a Phase 0 re-run to confirm.
+3. Steal-time QC not implemented (cannot work here); substitute measured but not implemented.
+4. Calibration output not committed: it fails its gate.
+5. Commits from this host are authored "Samy" (global git config on the target VM), not the
+   repo-local "Vedang Rode" that CLAUDE.md specifies, since this is a different machine.
+
+**Open questions for the planner**
+1. Final matrix on the dev laptop (recommended), or drop mild/severe and lose the system and
+   combined blocks? The combined block is the headline "all three challenges" result.
+2. Approve the sleep-overshoot QC (threshold on p90/max) in place of steal time?
+3. Add a per-batch iperf3 throughput spot-check so a shaping shortfall can never again pass
+   `links.verify()` silently?
+4. Re-run Phase 0 on the dev laptop with the new burst before any final runs - confirm green.
