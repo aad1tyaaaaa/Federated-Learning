@@ -1,0 +1,41 @@
+{
+ "run_id": "20261204-173101_p5_dev_fedavg_moderate_moderate-mild-a0.5_s0_DEV",
+ "seed": 0,
+ "model": "mcmahan_cnn",
+ "listen": "0.0.0.0:7000",
+ "min_clients": 4,
+ "start_file": "/out/control/start",
+ "max_wall_s": 600,
+ "out_dir": "/out",
+ "strategy": {
+  "name": "fedavg",
+  "rounds": 1000,
+  "fraction": 1.0,
+  "min_clients": 2,
+  "round_timeout_s": 206.4,
+  "client": {
+   "lr": 0.05,
+   "batch_size": 32,
+   "local_steps": 25
+  }
+ },
+ "eval_set": "val",
+ "eval_every_versions": 1,
+ "eval_min_interval_s": 10,
+ "hb_interval_s": 2.0,
+ "hb_timeout_s": 20.0,
+ "time_budget_s": 600,
+ "target_accuracy": 0.7,
+ "target_slowdown": {
+  "0": 1.0,
+  "1": 1.0,
+  "2": 2.0,
+  "3": 4.0
+ },
+ "eval": {
+  "raw_dir": "/data/fashion-mnist",
+  "val_path": "/data/splits/fmnist_val5000_s0.npz",
+  "samples": null,
+  "threads": 2
+ }
+}

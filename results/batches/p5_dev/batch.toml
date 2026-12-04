@@ -1,0 +1,110 @@
+# Phase 5 (5f) DEV comparison (dev laptop; NOT for the report): system dynamicity.
+# networks moderate and harsh, mild system, alpha 0.5, K = 25, 600 s, seed 0, eval on val.
+# fedavg (3x timeout), fedavg_wait (none), safa and add (frozen from p5_tuning), fedbuff (frozen, Phase 4).
+#   sg docker -c 'python3 -m emu.batch configs/batches/p5_dev_compare.toml --accept-warnings'
+name = "p5_dev"
+order_seed = 52
+
+[[cells]]
+id = "fedavg_moderate"
+config = "configs/p5/sync.toml"
+seeds = [0]
+group = "moderate"
+[cells.set]
+"label" = "DEV"
+"scenario.network" = "moderate"
+
+[[cells]]
+id = "fedavg_wait_moderate"
+config = "configs/p5/sync.toml"
+seeds = [0]
+group = "moderate"
+[cells.set]
+"label" = "DEV"
+"scenario.network" = "moderate"
+"strategy.name" = "fedavg_wait"
+"strategy.round_timeout_s" = "none"
+
+[[cells]]
+id = "safa_moderate"
+config = "configs/p5/safa.toml"
+seeds = [0]
+group = "moderate"
+[cells.set]
+"label" = "DEV"
+"scenario.network" = "moderate"
+"strategy.lag_tolerance" = "@frozen:safa.lag_tolerance"
+
+[[cells]]
+id = "add_moderate"
+config = "configs/p5/add.toml"
+seeds = [0]
+group = "moderate"
+[cells.set]
+"label" = "DEV"
+"scenario.network" = "moderate"
+"strategy.theta_rel" = "@frozen:add.theta_rel"
+"strategy.eps_rel" = "@frozen:add.eps_rel"
+
+[[cells]]
+id = "fedbuff_moderate"
+config = "configs/p5/async.toml"
+seeds = [0]
+group = "moderate"
+[cells.set]
+"label" = "DEV"
+"scenario.network" = "moderate"
+"strategy.buffer_size" = "@frozen:fedbuff.buffer_size"
+"strategy.server_lr" = "@frozen:fedbuff.server_lr"
+
+[[cells]]
+id = "fedavg_harsh"
+config = "configs/p5/sync.toml"
+seeds = [0]
+group = "harsh"
+[cells.set]
+"label" = "DEV"
+"scenario.network" = "harsh"
+
+[[cells]]
+id = "fedavg_wait_harsh"
+config = "configs/p5/sync.toml"
+seeds = [0]
+group = "harsh"
+[cells.set]
+"label" = "DEV"
+"scenario.network" = "harsh"
+"strategy.name" = "fedavg_wait"
+"strategy.round_timeout_s" = "none"
+
+[[cells]]
+id = "safa_harsh"
+config = "configs/p5/safa.toml"
+seeds = [0]
+group = "harsh"
+[cells.set]
+"label" = "DEV"
+"scenario.network" = "harsh"
+"strategy.lag_tolerance" = "@frozen:safa.lag_tolerance"
+
+[[cells]]
+id = "add_harsh"
+config = "configs/p5/add.toml"
+seeds = [0]
+group = "harsh"
+[cells.set]
+"label" = "DEV"
+"scenario.network" = "harsh"
+"strategy.theta_rel" = "@frozen:add.theta_rel"
+"strategy.eps_rel" = "@frozen:add.eps_rel"
+
+[[cells]]
+id = "fedbuff_harsh"
+config = "configs/p5/async.toml"
+seeds = [0]
+group = "harsh"
+[cells.set]
+"label" = "DEV"
+"scenario.network" = "harsh"
+"strategy.buffer_size" = "@frozen:fedbuff.buffer_size"
+"strategy.server_lr" = "@frozen:fedbuff.server_lr"

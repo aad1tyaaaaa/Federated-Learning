@@ -778,3 +778,250 @@ Explanation:
 4. Async arms see per-client contributions skewed ~10:1 towards fast clients. Add an
    α = 0.1 async cell on the target to show the fast-client data bias, or leave it to the
    data block?
+
+## Phase 5: system dynamicity: SAFA, ADD; final experiment plan (2026-12-04)
+
+**Goal:** SAFA and ADD from their original papers, a correct strategy-judged path for the
+re-sent update of a task cancelled by an outage, CHECK runs under harsh links, dev-laptop
+tuning (TUNING, val) and a DEV comparison on moderate/harsh networks; then the final
+experiment matrix, batch files, machine-time estimate and target-PC runbook. Worked
+unattended; judgment calls are under "Decisions made unattended".
+
+**Planner decisions on the Phase 4 questions, applied**
+1. FedAT lambda = 0.4 (paper), untuned: stated in `fl/strategies/fedat.py`'s docstring and
+   in `docs/EXPERIMENT_PLAN.md` (to carry into the report).
+2. FedAT literal, system block only (docstring + plan §1; `final_system.toml` is the only
+   batch with FedAT).
+3. Accuracy-vs-MB curves and MB-to-target (censored like time-to-target): `fl/metrics.py`
+   `mb_to_target`, bytes per eval row in `eval.csv`, `python3 -m fl.plot --x mb`, an
+   "MB to target" column and a second `plot_<group>_mb.png` in every batch report.
+4. `final_combined.toml`: harsh / severe / α 0.1 with fedavg, fedprox, scaffold, fedasync,
+   fedbuff, safa, add (async methods with α 0.1 included).
+
+**Fix: re-sent update of a cancelled task is judged by the strategy**
+- The server no longer applies its generic stale/late rule to a cancelled task's re-sent
+  update; it asks `strategy.judge_resend(srv, task)` (None = accept, else a rejection
+  reason). Defaults: sync (FedAvg family) rejects (`late` in the same round, `stale` once
+  the model moved on); async (`asyncbase`) accepts under its own staleness rule (FedAsync's
+  `max_staleness`, FedBuff's buffer; FedBuff keeps the base model of up to 8 cancelled
+  tasks so the delta can still be formed, `base_evicted` otherwise); SAFA accepts within
+  its lag tolerance (`stale` if the task's base is deprecated, `superseded` if the client
+  already got newer work). Logged: `resend_of_cancelled`, counter `accepted_resend`.
+- Tests (`tests/test_dynamics.py`): FakeClient tests per strategy (FedAvg late+stale,
+  FedAsync accept / reject with max_staleness 0, FedBuff buffering, SAFA tolerable vs
+  deprecated) and real-TCP outages through the blackhole proxy (SAFA resend accepted with
+  τ = 100, rejected `stale` with τ = 1, FedAsync resend accepted).
+
+**Built**
+- 5a SAFA (`fl/strategies/safa.py`, Wu et al., IEEE TC 2021 / arXiv 1910.01355, PDF now in
+  `research/papers/`): Eq. 3 lag-tolerant distribution (up-to-date / tolerable / deprecated
+  by version lag vs τ; deprecated and idle clients are force-synced, a deprecated client's
+  running task is cancelled and preempted), Algorithm 1 CFCFM selection (quota C·|M|, first
+  come first merge, the rest of the arrivals before T_lim are "undrafted" and go to the
+  cache), Eqs. 6-8 cache aggregation (picked updates replace their cache entries, undrafted
+  ones enter the bypass and are merged into the cache after aggregation, global model =
+  n_k-weighted average of the cache), statistics (SR, EUR, VV in `describe`). Every detail
+  checked against the text; differences are in the docstring (Eq. 3 vs the text's "more
+  than τ", see decisions).
+- 5b ADD (`fl/strategies/add.py`, Lee et al., IEEE TVT 2022, `ADD_Lee2022.pdf`): the paper
+  has no MDP; ADD is the greedy Algorithm 1 (sort T_i, add the next client while the gap
+  to the last selected is < θ_T, D = T* + ε) on top of FedAvg rounds with deadline D.
+  Literal points resolved with the paper's Fig. 3 example (first MD always selected;
+  consecutive gaps). T_i = median of the client's last 3 measured turnarounds, prior from
+  the calibration (the paper's T_D + T_T + T_U model with known p_i and r(q_i)). A client
+  that misses D stays busy (not available) until its late update arrives; the true late
+  completion time becomes an observation (`add_late_observed`). θ_T, ε from the calibrated
+  fastest healthy task t_fast: θ_T = θ_rel·t_fast, ε = ε_rel·t_fast (orchestrator "auto").
+- Client preemption: a TASK header `preempt_task` aborts the client's running training
+  (`threading.Event` checked before every SGD step, `aborted=True` result discarded,
+  `training_aborted` logged) or drops it from the queue. Used by SAFA for deprecated
+  clients and by the FedAvg family (`preempt_stale`) for a client's expired/cancelled task
+  when that client is re-tasked; ADD does not preempt (its busy rule instead).
+- Host-agnostic budgets (`emu/runlength.budget`): `server.budget_rounds` × the predicted
+  healthy FedAvg round of `server.budget_ref` on this host's calibration (≥ budget_min_s),
+  recorded in `manifest.budget`.
+- Orchestrator auto rules: SAFA `t_lim_s = "auto"` → 1.25 × the slowest client's predicted
+  healthy task time; ADD `theta_t_s/epsilon_s = "auto"` + `prior_times_s`.
+- `emu/outages.py`: per outage (leave while training): down time, recovery (rejoin → next
+  accepted update), how the re-sent update was judged; per client: tasks lost to outages.
+  In every batch report.
+- QC for dynamic runs (non-stable network, or SAFA/ADD whose rounds are deadline-shaped):
+  per-task compute time per step vs the client's own p25, factor 1.25 (link time excluded).
+- `emu/freeze.py`: dynamicity block (`[dyn_source]`, `[safa]`, `[add]`), joint grids
+  (ADD θ_rel × ε_rel), each freeze replaces only its own block.
+- `emu/plan.py`: machine-time estimate for a list of batches on the newest calibration.
+- `emu/orchestrator._iperf`: retries an iperf3 run that returned no result up to twice
+  (2 verification failures in the DEV batch: "UDP None" on one client, different each time).
+- 5g: `configs/final/*.toml`, `configs/batches/final_*.toml` (3 tuning + 4 blocks),
+  `docs/EXPERIMENT_PLAN.md` (matrix, budgets, estimate, cuts, runbook).
+- CLAUDE.md "implemented" list updated (copied to AGENTS.md).
+
+**Commands**
+```
+sg docker -c 'docker run --rm -v "$PWD:/app" -w /app fl6g-torch:p1 python -m unittest discover -s tests -t .'
+sg docker -c 'python3 -m emu.batch configs/batches/p5_check.toml --accept-warnings'
+sg docker -c 'python3 -m emu.batch configs/batches/p5_check2.toml --accept-warnings'
+sg docker -c 'python3 -m emu.batch configs/batches/p5_tuning.toml --accept-warnings'
+python3 -m emu.freeze results/batches/p5_tuning
+sg docker -c 'python3 -m emu.batch configs/batches/p5_dev_compare.toml --accept-warnings'
+python3 -m emu.plan configs/batches/final_*.toml
+```
+Tests: 124 pass (full suite in the container, after all Phase 5 changes).
+
+**5c CHECK (harsh / mild / α 0.5, K 25, 210 s, seed 0; extra outages c2 blackhole 40 s at
+t = 40, c3 sleep 30 s at t = 95, plus the preset's c1 sleep at 150)**
+
+`p5_check` (before the preemption/busy fix) and `p5_check2` (after, commit f46acfc):
+
+| method | versions (check / check2) | area | final val | notes |
+|---|---|---|---|---|
+| fedavg | 3 / 3 | 0.313 / 0.325 | 0.384 / 0.500 | resends rejected (late/stale) |
+| fedavg_wait | 3 / 3 | 0.323 / 0.352 | 0.395 / 0.519 | |
+| safa | 10 / 9 | 0.391 / 0.422 | 0.544 / 0.481 | rejoins synced; one resend `stale` (deprecated) |
+| fedbuff | 16 / 13 | 0.564 / 0.500 | 0.655 / 0.619 | resend accepted (c1) |
+| add | 2 / 1 | 0.285 / 0.247 | 0.340 / 0.268 | see below |
+
+- In both batches every outage produced leave (hb_timeout) → rejoin, no hangs, every
+  rejection logged with a reason (late, stale, duplicate).
+- CHECK found two problems, both fixed: (1) expired clients kept training their old task,
+  so the next task queued behind it (turnarounds up to 120 s): now the FedAvg family
+  preempts it; (2) ADD's priors (base links, 3.3 s) were far below harsh turnarounds and
+  an expired task only gave a lower bound: now the late update's true time is observed
+  and the client is unavailable while busy. check2 shows the remaining ADD issue: with
+  ε = 0.1 t_fast = 0.33 s the slowest selected client misses D about half the time (the
+  same client takes 7.5-15.6 s on harsh links), so rounds are skipped. ε is the paper's
+  margin for exactly this, so it was added to the tuning grid (decision 3).
+
+**5e TUNING (harsh / mild / α 0.5, K 25, 600 s, seed 0, val; calibration 1394ca20b6ab)**
+
+| cell | area | final val | versions | accepted per client |
+|---|---|---|---|---|
+| FedAvg reference | 0.4972 | 0.7032 | 10 | c0:10 c1:9 c2:7 c3:1 |
+| **SAFA τ 2** (frozen) | **0.5873** | 0.6842 | 26 | c0:22 c1:19 c2:9 |
+| SAFA τ 3 | 0.5847 | 0.7118 | 28 | c0:24 c1:19 c2:14 c3:3 |
+| SAFA τ 5 | 0.5780 | 0.7284 | 29 | c0:24 c1:20 c2:13 c3:6 |
+| ADD θ 0.4, ε 0.1 | 0.4567 | 0.6032 | 21 | c0:17 c1:2 c2:2 |
+| **ADD θ 0.4, ε 0.5** (frozen) | **0.5188** | 0.6244 | 41 | c0:36 c1:4 c2:1 |
+| ADD θ 0.4, ε 1.0 | 0.4673 | 0.5636 | 41 | c0:40 c1:1 |
+| ADD θ 1.5, ε 0.1 | 0.4511 | 0.6336 | 23 | c0:17 c1:5 c2:2 |
+| ADD θ 1.5, ε 0.5 | 0.4810 | 0.6842 | 39 | c0:37 c1:1 c2:2 |
+| ADD θ 1.5, ε 1.0 | 0.5179 | 0.6008 | 37 | c0:34 c1:6 |
+
+Frozen in `configs/frozen.toml` (dyn block): SAFA τ = 2 (C = 0.5), ADD θ_rel = 0.4,
+ε_rel = 0.5. τ 2 vs τ 3 differ by 0.0026 (just outside the 0.002 tie window); the area
+favours small τ (fresher models early), the final accuracy favours large τ (c3 contributes
+more). On the target this is re-tuned (`final_tuning_dyn`). SAFA τ 3 and τ 5 first attempts
+were invalid (host interference 2.7 cores: Firefox media decoding, not this session) and
+were rerun automatically.
+
+**5f DEV comparison (mild system, α 0.5, K 25, 600 s, seed 0, val; not for the report)**
+
+| network | method | area | final val | time to 0.70 (s) | MB to 0.70 | versions |
+|---|---|---|---|---|---|---|
+| moderate | fedavg | 0.5058 | 0.6842 | censored | censored | 8 |
+| moderate | fedavg_wait | 0.5130 | 0.7152 | 584 | 479 | 9 |
+| moderate | safa | 0.5723 | 0.7178 | 575 | 719 | 19 |
+| moderate | add | 0.5858 | 0.6822 | censored | censored | 101 |
+| moderate | fedbuff | **0.7002** | **0.8124** | 168 | 652 | 86 |
+| harsh | fedavg | 0.5056 | 0.7040 | 591 | 506 | 10 |
+| harsh | fedavg_wait | 0.4794 | 0.6830 | censored | censored | 8 |
+| harsh | safa | 0.5847 | 0.6934 | censored | censored | 25 |
+| harsh | add | 0.5078 | 0.6506 | censored | censored | 36 |
+| harsh | fedbuff | **0.6338** | **0.7326** | 279 | 546 | 49 |
+
+Outages on harsh (c1 sleep at ~170 s, c2 blackhole at ~290 s, c3 sleep at ~440 s):
+
+| method | recovery c1 / c2 / c3 (s, rejoin → next accepted update) | re-sends | tasks lost per client (c0 c1 c2 c3) |
+|---|---|---|---|
+| fedavg | 18.9 / 80.9 / 79.5 | c1, c2 rejected `stale` | 0/11 1/11 1/10 1/11 |
+| fedavg_wait | 67.7 / 150.0 / 59.6 | c2 rejected `stale` | 0/9 1/9 1/8 1/9 |
+| safa | 8.6 / 31.4 / none | none (rejoins synced) | 0/25 1/20 1/14 1/14 |
+| add | 94.1 / none / none | none | 0/42 0/10 0/2 0/1 |
+| fedbuff | 1.2 / 11.1 / 36.9 | c1, c2 accepted | 0/53 0/26 0/16 1/9 |
+
+Explanation:
+- **FedBuff** is best on both networks: clients never wait for each other, so link
+  slowness and outages only delay the affected client; a re-sent update is accepted, so
+  the outage costs ~nothing (recovery 1-11 s, 0 lost tasks for c1/c2). Price: 2.5-4.5× the
+  bytes of FedAvg, and MB-to-target higher than FedAvg's on harsh links.
+- **SAFA** beats FedAvg in area on both (0.57-0.58 vs 0.51): rounds close on the C = 0.5
+  quota (two fastest arrivals) instead of waiting for stragglers, and the cache keeps the
+  slow clients' last updates in the model. Recovery is fast (8-31 s) because a rejoining
+  client is synced immediately; its in-flight task is lost (counted as lost: 1 per
+  outage), never re-sent. c3 did not get an update accepted after its 440 s outage before
+  the run ended (τ = 2: its updates were deprecated).
+- **FedAvg / fedavg_wait**: every outage costs a round's straggler wait (timeout for
+  FedAvg; the full outage + slow download for fedavg_wait: recovery 60-150 s) and the
+  re-sent update is rejected `stale` by design. On harsh links FedAvg's 3× timeout beats
+  waiting (0.506 vs 0.479); on moderate links they tie.
+- **ADD** is greedy fastest-first: with θ_T = 1.3 s and c0 consistently ~3 s faster than
+  c1, it selected c0 alone in 49 of 52 rounds on harsh links and in all 102 rounds on
+  moderate links (c0 = 33/37 and 101/101 accepted updates). Many fast versions give a
+  good early area on moderate links (0.586) but the model sees only c0's non-IID shard, so
+  final accuracy plateaus below FedAvg's (0.68 / 0.65 vs 0.68-0.70). Outages hardly
+  touch ADD because the clients that go out are rarely selected. This follows from the
+  paper's algorithm (it optimises round time, not data coverage) and is a result for the
+  report, not a bug. An unselected client's estimate never refreshes (no new task), which
+  also keeps it out (documented limitation).
+- QC: 6 of 10 DEV runs are flagged `host-disturbed` by the compute-per-step rule (mostly
+  c0, 6-30 % of tasks > 1.25× its p25), while host CPU outside the run stayed 0.40-0.99
+  cores. c0 shares its physical core with the server side on this 4-core laptop (Phase 4,
+  placement warning); methods that keep c0 busy back-to-back (fedbuff, add, safa) overlap
+  most with server aggregation/eval. DEV runs were not rerun for this; on the target with
+  > 4 physical cores the flag should vanish, otherwise those runs are rerun.
+
+**5g Final plan** (`docs/EXPERIMENT_PLAN.md`): 4 blocks (data 36, system 45, dynamicity 36
+after reusing 9 stable cells from the system block, combined 21) + 3 tuning batches (21) =
+159 runs, seeds 0-2, host-agnostic budgets (30-40 healthy rounds, floors 480 s). Estimate
+at dev-laptop calibration: **34.7 h** (100 s/run overhead). Over 30 h, so cuts are listed in
+order: A data block 40 → 30 rounds (−2.0 h), B fedavg_wait stable seed 0 only (−1.2 h),
+C FedAT seed 0 only (−1.2 h), D homogeneous preset 2 seeds (−1.0 h): A+B+C+D → ~29.3 h.
+The target will most likely be faster per step (re-run `emu.plan` after calibration; a 2×
+faster host gives ~22-24 h, no cuts). Runbook: plan §4 (setup, Phase 0, power profile,
+calibration, tests, estimate, tuning + freeze, blocks, QC, analysis).
+
+**Failed / caveats**
+- DEV fedavg_moderate needed 3 attempts (2 × link verification "UDP None"; fixed by the
+  iperf retry after the batch, so attempt 3 still ran with the old code and passed).
+- Two TUNING attempts invalid (Firefox on the host, 2.7 cores); rerun automatically.
+- All tuning/DEV numbers are single-seed dev-laptop runs (power-saver profile).
+
+**Deviations**
+- SAFA: deprecated iff lag ≥ τ (Eq. 3 / Fig. 1) where the text says "more than τ";
+  rejoining clients are synced (a rejoin is a new arrival: the paper has no outage model);
+  T_lim = 1.25 × slowest predicted healthy task (paper: a fixed per-round limit, value
+  environment-specific).
+- ADD: T_i measured (median of 3) instead of reported p_i/q_i; calibration prior; ε tuned
+  (paper: "a small margin", 1 ms in its toy example) because measured T_i are noisy.
+
+**Decisions made unattended**
+1. SAFA T_lim rule = 1.25 × slowest client's predicted healthy task time (orchestrator).
+2. ADD mapping: T_i = median of last 3 turnarounds, calibration prior, a client missing
+   D stays busy until its late update (true time observed), θ_T/ε relative to t_fast.
+3. ADD tuning grid changed from θ_rel ∈ {0.4, 1.5, 3.0} (ε_rel 0.1 fixed) to θ_rel ∈ {0.4,
+   1.5} × ε_rel ∈ {0.1, 0.5, 1.0} after CHECK showed ε decides whether rounds succeed;
+   joint selection, ties to (0.4, 0.1). Same grid in `final_tuning_dyn`.
+4. SAFA τ grid {2, 3, 5} (paper's range, default on tie 5), C = 0.5 fixed.
+5. ADD: first MD always selected and strict "<" (Algorithm 1; Fig. 3's round t+1 has a tie).
+6. SAFA: Eq. 3 "≥ τ" rather than the text's "more than" (decision recorded in docstring).
+7. FedAvg family preempts a client's expired/cancelled task when re-tasking it (was not
+   asked for; found necessary in CHECK: stale training queued new tasks behind it).
+8. CHECK: 210 s with two extra outage events so all outage types occur in a short run.
+9. QC for dynamic runs uses compute-per-step (link time is the treatment, not noise).
+10. Dynamicity block reuses the system block's stable cells (identical scenario/seeds).
+11. `server.budget_rounds` budgets instead of fixed seconds for the final batches.
+12. Combined block's FedProx uses the μ frozen at K = 100 (only tuned μ); caveat in plan.
+13. iperf retry in link verification (pass criteria unchanged).
+14. DEV runs flagged `host-disturbed` by compute QC were kept (host load < 1 core; c0
+    placement artifact), not rerun.
+
+**Open questions for the planner**
+1. ADD collapses to the single fastest client under our presets (c0 ~3 s faster than c1
+   with θ_T ≈ 1.3 s). Keep literal (report it as ADD's data-coverage weakness), or tune θ
+   for coverage too / add a larger θ_rel value to the target grid?
+2. SAFA τ: area picks τ = 2, final accuracy τ = 5 (0.584 vs 0.578 area). Keep the
+   area rule, or use final accuracy for dynamicity methods?
+3. The machine-time estimate is 34.7 h at laptop speed. Approve cuts A-D if the target
+   estimate stays > 30 h, or prefer E (2 seeds everywhere)?
+4. Compute-based QC flags c0 on the 4-core laptop. On the target, should flagged dynamic
+   runs be rerun automatically (as now for stable runs) or only reported?

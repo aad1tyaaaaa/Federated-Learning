@@ -474,15 +474,21 @@ class Run:
             raise OrchestratorError("verification failed:\n  " + "\n  ".join(failures))
 
     def _iperf(self, container: str, extra: list[str], seconds: int = 3):
-        """Receiver-side throughput in Mbit/s (None on failure)."""
-        res = sh(["docker", "exec", container, "iperf3", "-c", self.server, "-t", str(seconds), "-J", *extra],
-                 check=False, timeout=60)
-        try:
-            end = json.loads(res.stdout)["end"]
-            s = end.get("sum_received") or end["sum"]
-            return round(s["bits_per_second"] / 1e6, 2)
-        except (ValueError, KeyError, TypeError):
-            return None
+        """Receiver-side throughput in Mbit/s (None on failure). A run that produced no result
+        (iperf3 error JSON, e.g. "the server is busy" right after the previous test, Phase 5:
+        2 of ~200 dev runs) is retried up to twice; the pass criterion is unchanged."""
+        for attempt in range(3):
+            if attempt:
+                time.sleep(2.0)
+            res = sh(["docker", "exec", container, "iperf3", "-c", self.server, "-t", str(seconds), "-J", *extra],
+                     check=False, timeout=60)
+            try:
+                end = json.loads(res.stdout)["end"]
+                s = end.get("sum_received") or end["sum"]
+                return round(s["bits_per_second"] / 1e6, 2)
+            except (ValueError, KeyError, TypeError):
+                continue
+        return None
 
     # ---- timeline ---------------------------------------------------------------------------
     def build_timeline(self) -> dict:

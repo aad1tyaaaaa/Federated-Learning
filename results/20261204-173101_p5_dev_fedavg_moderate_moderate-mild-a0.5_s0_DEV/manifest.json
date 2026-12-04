@@ -1,0 +1,476 @@
+{
+ "run_id": "20261204-173101_p5_dev_fedavg_moderate_moderate-mild-a0.5_s0_DEV",
+ "label": "DEV",
+ "seed": 0,
+ "data_seed": 0,
+ "scenario": {
+  "network": "moderate",
+  "system": "mild",
+  "alpha": 0.5
+ },
+ "warnings": [
+  "server and tc sidecars share a physical core (SMT sibling or same CPU) with client(s) [0, 1, 2, 3]: those clients can run slower than calibrated; needs > 4 usable physical cores to avoid",
+  "CPU power profile power-saver/epp power: not a fixed-frequency setup (see docs/TARGET_HOST.md); results are only comparable to runs with the same profile"
+ ],
+ "git": {
+  "commit": "f74276469e2f102d1adf24431842a432102bf027",
+  "dirty": false,
+  "dirty_files": []
+ },
+ "placement": {
+  "n_clients": 4,
+  "clients_cpuset": [
+   "0",
+   "1",
+   "2",
+   "3"
+  ],
+  "server_cpuset": "4,5,6,7",
+  "bench_cpuset": "0",
+  "clients_sharing_server_core": [
+   0,
+   1,
+   2,
+   3
+  ],
+  "warnings": [
+   "server and tc sidecars share a physical core (SMT sibling or same CPU) with client(s) [0, 1, 2, 3]: those clients can run slower than calibrated; needs > 4 usable physical cores to avoid"
+  ]
+ },
+ "cpufreq": {
+  "driver": "intel_pstate",
+  "governor": "powersave",
+  "epp": "power",
+  "no_turbo": "1",
+  "boost": null,
+  "min_perf_pct": "20",
+  "power_profile": "power-saver",
+  "platform_profile": null,
+  "on_ac": true
+ },
+ "image": {
+  "name": "fl6g-torch:p1",
+  "id": "sha256:2dd20736d957b8b61b8beaebe91a39bf9aa881b82d75ade061cd248a1b8d8dcf"
+ },
+ "calibration": {
+  "fingerprint": "1394ca20b6ab",
+  "found": true,
+  "created": "2026-12-03T18:23:30",
+  "file": "calibration/1394ca20b6ab.json",
+  "t_ref_ms": 89.47,
+  "preset": "mild",
+  "tolerance": 0.05,
+  "quotas": [
+   0.99,
+   1.0,
+   0.5,
+   0.25
+  ],
+  "step_ms": [
+   78.85,
+   79.09,
+   158.56,
+   327.11
+  ],
+  "achieved": [
+   0.998,
+   1.002,
+   2.008,
+   4.142
+  ],
+  "error_pct": [
+   -0.2,
+   0.2,
+   0.4,
+   3.6
+  ]
+ },
+ "data": {
+  "alpha": 0.5,
+  "data_seed": 0,
+  "val_size": 5000,
+  "split_seed": 0,
+  "shards": "data/shards/fmnist_K4_a0.5_d0_val5000s0",
+  "val": {
+   "path": "splits/fmnist_val5000_s0.npz",
+   "n": 5000,
+   "split_seed": 0,
+   "label_counts": [
+    500,
+    500,
+    500,
+    500,
+    500,
+    500,
+    500,
+    500,
+    500,
+    500
+   ],
+   "indices_sha256": "5be0cf30527254f0"
+  }
+ },
+ "predicted_round": {
+  "clients": [
+   {
+    "download_s": 3.779,
+    "compute_s": 1.971,
+    "upload_s": 3.779,
+    "total_s": 9.63
+   },
+   {
+    "download_s": 7.558,
+    "compute_s": 1.977,
+    "upload_s": 7.558,
+    "total_s": 17.194
+   },
+   {
+    "download_s": 15.117,
+    "compute_s": 3.964,
+    "upload_s": 15.117,
+    "total_s": 34.298
+   },
+   {
+    "download_s": 30.234,
+    "compute_s": 8.178,
+    "upload_s": 30.234,
+    "total_s": 68.745
+   }
+  ],
+  "round_s": 68.795,
+  "overhead_s": 0.1,
+  "run_40_rounds_min": 45.9
+ },
+ "eval_set": "val",
+ "round_timeout_s": 206.4,
+ "server": {
+  "container": "fl6g-173101-server",
+  "cpuset": "4,5,6,7",
+  "cgroup": {
+   "cpu.max": "max 100000",
+   "memory.max": "1073741824",
+   "cpuset.cpus.effective": "4-7"
+  }
+ },
+ "clients": [
+  {
+   "cid": 0,
+   "container": "fl6g-173101-c0",
+   "cpuset": "0",
+   "cpus": 0.99,
+   "cpus_source": "calibration:mild",
+   "slowdown": 1.0,
+   "step_ms_calibrated": 78.85,
+   "calib_error_pct": -0.2,
+   "memory": "768m",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "jitter_ms": 1.25,
+    "loss_pct": 1.0,
+    "seed": 2950280604
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "jitter_ms": 1.25,
+    "loss_pct": 1.0,
+    "seed": 1381910803
+   },
+   "link": "up[5ms\u00b11.25 loss 1.0% 100Mbit] down[5ms\u00b11.25 loss 1.0% 100Mbit]",
+   "qdisc_readback": {
+    "eth0": {
+     "delay_ms": 5.0,
+     "jitter_ms": 1.25,
+     "loss_pct": 1.0,
+     "rate_mbit": 100.0
+    },
+    "ifb0": {
+     "delay_ms": 5.0,
+     "jitter_ms": 1.25,
+     "loss_pct": 1.0,
+     "rate_mbit": 100.0
+    }
+   },
+   "ping": {
+    "sent": 20,
+    "received": 20,
+    "loss_pct": 0.0,
+    "rtt_min_ms": 7.157,
+    "rtt_avg_ms": 10.318,
+    "rtt_max_ms": 14.238,
+    "rtt_mdev_ms": 1.898
+   },
+   "rtt_expected_ms": 10.0,
+   "udp_up_mbps": 97.0,
+   "tcp_up_mbps": 50.49,
+   "udp_down_mbps": 97.34,
+   "tcp_down_mbps": 37.74,
+   "cgroup": {
+    "cpu.max": "99000 100000",
+    "memory.max": "805306368",
+    "memory.swap.max": "0",
+    "cpuset.cpus.effective": "0"
+   }
+  },
+  {
+   "cid": 1,
+   "container": "fl6g-173101-c1",
+   "cpuset": "1",
+   "cpus": 1.0,
+   "cpus_source": "calibration:mild",
+   "slowdown": 1.0,
+   "step_ms_calibrated": 79.09,
+   "calib_error_pct": 0.2,
+   "memory": "768m",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "jitter_ms": 2.5,
+    "loss_pct": 1.0,
+    "seed": 1335768995
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "jitter_ms": 2.5,
+    "loss_pct": 1.0,
+    "seed": 1552523635
+   },
+   "link": "up[10ms\u00b12.5 loss 1.0% 50Mbit] down[10ms\u00b12.5 loss 1.0% 50Mbit]",
+   "qdisc_readback": {
+    "eth0": {
+     "delay_ms": 10.0,
+     "jitter_ms": 2.5,
+     "loss_pct": 1.0,
+     "rate_mbit": 50.0
+    },
+    "ifb0": {
+     "delay_ms": 10.0,
+     "jitter_ms": 2.5,
+     "loss_pct": 1.0,
+     "rate_mbit": 50.0
+    }
+   },
+   "ping": {
+    "sent": 20,
+    "received": 20,
+    "loss_pct": 0.0,
+    "rtt_min_ms": 13.588,
+    "rtt_avg_ms": 19.44,
+    "rtt_max_ms": 24.539,
+    "rtt_mdev_ms": 2.948
+   },
+   "rtt_expected_ms": 20.0,
+   "udp_up_mbps": 48.33,
+   "tcp_up_mbps": 19.39,
+   "udp_down_mbps": 48.64,
+   "tcp_down_mbps": 25.86,
+   "cgroup": {
+    "cpu.max": "100000 100000",
+    "memory.max": "805306368",
+    "memory.swap.max": "0",
+    "cpuset.cpus.effective": "1"
+   }
+  },
+  {
+   "cid": 2,
+   "container": "fl6g-173101-c2",
+   "cpuset": "2",
+   "cpus": 0.5,
+   "cpus_source": "calibration:mild",
+   "slowdown": 2.0,
+   "step_ms_calibrated": 158.56,
+   "calib_error_pct": 0.4,
+   "memory": "768m",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "jitter_ms": 5.0,
+    "loss_pct": 1.0,
+    "seed": 1711955672
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "jitter_ms": 5.0,
+    "loss_pct": 1.0,
+    "seed": 2095330095
+   },
+   "link": "up[20ms\u00b15.0 loss 1.0% 20Mbit] down[20ms\u00b15.0 loss 1.0% 20Mbit]",
+   "qdisc_readback": {
+    "eth0": {
+     "delay_ms": 20.0,
+     "jitter_ms": 5.0,
+     "loss_pct": 1.0,
+     "rate_mbit": 20.0
+    },
+    "ifb0": {
+     "delay_ms": 20.0,
+     "jitter_ms": 5.0,
+     "loss_pct": 1.0,
+     "rate_mbit": 20.0
+    }
+   },
+   "ping": {
+    "sent": 20,
+    "received": 17,
+    "loss_pct": 15.0,
+    "rtt_min_ms": 21.516,
+    "rtt_avg_ms": 39.928,
+    "rtt_max_ms": 49.062,
+    "rtt_mdev_ms": 6.66
+   },
+   "rtt_expected_ms": 40.0,
+   "udp_up_mbps": 19.22,
+   "tcp_up_mbps": 4.47,
+   "udp_down_mbps": 19.43,
+   "tcp_down_mbps": 15.03,
+   "cgroup": {
+    "cpu.max": "50000 100000",
+    "memory.max": "805306368",
+    "memory.swap.max": "0",
+    "cpuset.cpus.effective": "2"
+   }
+  },
+  {
+   "cid": 3,
+   "container": "fl6g-173101-c3",
+   "cpuset": "3",
+   "cpus": 0.25,
+   "cpus_source": "calibration:mild",
+   "slowdown": 4.0,
+   "step_ms_calibrated": 327.11,
+   "calib_error_pct": 3.6,
+   "memory": "768m",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "jitter_ms": 10.0,
+    "loss_pct": 1.0,
+    "seed": 2934401768
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "jitter_ms": 10.0,
+    "loss_pct": 1.0,
+    "seed": 3871052661
+   },
+   "link": "up[40ms\u00b110.0 loss 1.0% 10Mbit] down[40ms\u00b110.0 loss 1.0% 10Mbit]",
+   "qdisc_readback": {
+    "eth0": {
+     "delay_ms": 40.0,
+     "jitter_ms": 10.0,
+     "loss_pct": 1.0,
+     "rate_mbit": 10.0
+    },
+    "ifb0": {
+     "delay_ms": 40.0,
+     "jitter_ms": 10.0,
+     "loss_pct": 1.0,
+     "rate_mbit": 10.0
+    }
+   },
+   "ping": {
+    "sent": 20,
+    "received": 20,
+    "loss_pct": 0.0,
+    "rtt_min_ms": 52.353,
+    "rtt_avg_ms": 82.459,
+    "rtt_max_ms": 116.265,
+    "rtt_mdev_ms": 14.892
+   },
+   "rtt_expected_ms": 80.0,
+   "udp_up_mbps": 9.25,
+   "tcp_up_mbps": 1.36,
+   "udp_down_mbps": 9.76,
+   "tcp_down_mbps": 3.84,
+   "cgroup": {
+    "cpu.max": "25000 100000",
+    "memory.max": "805306368",
+    "memory.swap.max": "0",
+    "cpuset.cpus.effective": "3"
+   }
+  }
+ ],
+ "verification_failures": [],
+ "timeline": {
+  "sha256": "4f53cda18c2baa0c",
+  "n_events": 0,
+  "seed": 0,
+  "tolerance_s": {
+   "default": 1.0,
+   "start": 2.0
+  }
+ },
+ "start_signal_unix": 1796385748.7531018,
+ "server_exit_code": 0,
+ "host_interference": {
+  "interval_s": 5.0,
+  "n_samples": 118,
+  "other_cpu_cores_mean": 0.549,
+  "other_cpu_cores_max": 1.687,
+  "top": [
+   {
+    "comm": "claude-desktop",
+    "cores_mean": 0.261
+   },
+   {
+    "comm": "cinnamon",
+    "cores_mean": 0.128
+   },
+   {
+    "comm": "Xorg",
+    "cores_mean": 0.081
+   },
+   {
+    "comm": "claude",
+    "cores_mean": 0.033
+   },
+   {
+    "comm": "mintreport-tray",
+    "cores_mean": 0.017
+   }
+  ]
+ },
+ "exit": {
+  "fl6g-173101-server": [
+   "exited",
+   "0",
+   "false",
+   "0"
+  ],
+  "fl6g-173101-c0": [
+   "exited",
+   "0",
+   "false",
+   "0"
+  ],
+  "fl6g-173101-c1": [
+   "exited",
+   "0",
+   "false",
+   "0"
+  ],
+  "fl6g-173101-c2": [
+   "running",
+   "0",
+   "false",
+   "0"
+  ],
+  "fl6g-173101-c3": [
+   "running",
+   "0",
+   "false",
+   "0"
+  ]
+ },
+ "client_memory_peak_mb": {
+  "c0": 314.9,
+  "c1": 317.6,
+  "c2": 317.8,
+  "c3": 314.5
+ },
+ "finished_unix": 1796386356.8529701
+}
