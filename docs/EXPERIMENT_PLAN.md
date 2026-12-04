@@ -25,6 +25,11 @@ and link/outage schedule for every arm of a seed). Frozen hyperparameters are re
   once (`final_system`) and read from there in the analysis.
 - **FedAT** only in the system block, literal (planner, Phase 5). **α 0.1 with async methods**
   in the combined block shows the fast-client data bias (planner).
+- **ADD with state reporting** (planner, Phase 5.5): at every round start each idle,
+  unselected client runs a timed probe (an empty exchange, then 256 KiB down + 256 KiB up),
+  scaled to the model size, plus K × its last measured step time (or the calibration
+  prior); this keeps T_i current for all clients, as the paper's per-round reports do.
+  Probe bytes are counted separately (`probe MB` column; included in MB-to-target).
 - **FedProx in the combined block** uses the μ frozen at K = 100 on the data block's scenario
   (the only tuned μ). The combined block has K = 25; this is a caveat for the report, not a
   re-tuning.
@@ -62,14 +67,17 @@ plots; measured mean 98 s on the dev laptop). With the **dev-laptop calibration*
 |---|---|---|---|
 | final_tuning_data | 6 | 800 | 1.5 |
 | final_tuning_async | 5 | 610 | 1.0 |
-| final_tuning_dyn | 10 | 610 | 2.0 |
+| final_tuning_dyn | 12 | 610 | 2.4 |
 | final_data | 36 | 800 | 9.0 |
 | final_system | 45 | 610 | 8.9 |
 | final_dynamicity | 36 | 610 | 7.1 |
 | final_combined | 21 | 800 | 5.2 |
-| **total** | **159** | | **34.7** |
+| **total** | **161** | | **35.1** |
 
-Add ~5-10 % for QC reruns (host-disturbed runs are rerun automatically). On the target,
+Add the QC reruns: every final batch has `qc_rerun_once = true`, so a run flagged
+`host-disturbed` is rerun **once** and, if flagged again, kept and reported (never more; §4
+step 9). Expect ~5-10 % extra on a target with > 4 physical cores; on the 4-core dev laptop
+6 of 10 dynamic DEV runs were flagged (c0 placement), which would add ~35 %. On the target,
 re-run `emu.plan` right after calibration: the budgets scale with its calibrated step time
 t1 (compute dominates the reference round: ~K t1 s_max), the link part (≈ 2 × 6.65 MB over
 the slowest preset link, ~5-6 s at 10 Mbit/s) does not, and the dynamicity/combined blocks
@@ -77,7 +85,15 @@ never go below 480 s. A host 2× faster per step than the laptop's power-saver s
 brings the total to roughly 22-24 h (budgets about halve, except the 480 s floors, and the
 overhead stays).
 
-### If the target estimate is > 30 h: cuts, in order of preference
+### Decision rule (planner, Phase 5.5)
+
+- **The target PC is available for 2 continuous days (≥ 48 h): no cuts.** Run everything
+  as specified (3 seeds everywhere).
+- **Otherwise: apply cuts A-D** (below), keeping 3 seeds for every main comparison. **Never
+  cut E** (2 seeds everywhere). Record which cuts were applied in PROGRESS.md and in the
+  batch files' comments.
+
+### Cuts A-D, in order
 
 | cut | saves (laptop numbers) | trade-off |
 |---|---|---|
@@ -87,7 +103,8 @@ overhead stays).
 | D. homogeneous system preset: 2 seeds | 5 runs ≈ 1.0 h | the sanity preset of the system block gets weaker error bars. |
 | E. all blocks: 2 seeds (0, 1) | 52 runs ≈ 11 h | halves the confidence of every comparison; only if the target is much slower than expected. |
 
-A + B + C bring the laptop-speed estimate to ~30.3 h, A + B + C + D to ~29.3 h. Never cut the tuning batches or the
+A + B + C + D bring the laptop-speed estimate from 35.1 h to ~29.7 h. Cut E is listed only
+for completeness; the planner ruled it out. Never cut the tuning batches or the
 combined block's seeds: the first decides every frozen value, the second is the headline
 "all three challenges at once" result.
 
@@ -100,7 +117,12 @@ Same rules as Phases 3-5 (max validation accuracy-time area over the budget; tie
 |---|---|---|---|---|
 | `final_tuning_data` | stable / homogeneous / α 0.1, **K = 100** | FedProx μ ∈ {0.001, 0.01, 0.1, 1}; SCAFFOLD divergence check; FedAvg ref | smaller μ | `[fedprox]`, `[scaffold]` |
 | `final_tuning_async` | stable / severe / α 0.5, K 25 | FedAsync a ∈ {0.6, 0.9}; FedBuff η_g ∈ {1.0, 0.5}; FedAvg ref | a 0.6, η_g 1.0 | async block |
-| `final_tuning_dyn` | harsh / mild / α 0.5, K 25 | SAFA τ ∈ {2, 3, 5}; ADD θ_rel ∈ {0.4, 1.5} × ε_rel ∈ {0.1, 0.5, 1.0}; FedAvg ref | τ 5, (θ_rel 0.4, ε_rel 0.1) | dynamicity block |
+| `final_tuning_dyn` | harsh / mild / α 0.5, K 25 | SAFA τ ∈ {2, 3, 5}; ADD θ_rel ∈ {0.4, 1.5, 3.0, 6.0} × ε_rel ∈ {0.5, 1.0} (with state reporting); FedAvg ref | τ 5, (θ_rel 0.4, ε_rel 0.5) | dynamicity block |
+
+Selection is the validation accuracy-time area for **every** method (decided in advance,
+planner Phase 5.5); the freeze tables also list the final validation accuracy and, for ADD,
+the accepted updates per client and the number of clients covered (`clients_covered`),
+which go into the report next to the chosen value (ADD can trade coverage for round time).
 
 The dev-laptop values frozen in Phases 3-5 are only defaults; the target re-freezes all of
 them (`python3 -m emu.freeze results/batches/final_tuning_<x>` after each batch; each
@@ -120,8 +142,10 @@ freeze replaces only its own block of `configs/frozen.toml`).
    system presets `ok`; commit it. Re-calibrate (and restart the campaign) if the power
    profile, image or host changes.
 5. **Tests.** `docker run --rm -v "$PWD:/app" -w /app fl6g-torch:p1 python -m unittest discover -s tests -t .`
-6. **Estimate.** `python3 -m emu.plan configs/batches/final_*.toml` → if > 30 h, apply cuts
-   from §2 (edit the batch files' `seeds` / `budget_rounds`, commit, note in PROGRESS.md).
+6. **Estimate and cuts.** `python3 -m emu.plan configs/batches/final_*.toml` (+ ~5-10 % for
+   QC reruns). If the PC is available for **≥ 48 continuous hours**, run everything (no
+   cuts). Otherwise apply **cuts A-D** of §2, never E (A: `budget_rounds` 40 → 30 in
+   `final_data.toml`; B/C/D: `seeds` of the named cells), commit, note in PROGRESS.md.
 7. **Tuning** (keep the host idle: no browser, no IDE indexing):
    ```
    sg docker -c 'python3 -m emu.batch configs/batches/final_tuning_data.toml'
@@ -143,7 +167,12 @@ freeze replaces only its own block of `configs/frozen.toml`).
    Add `--accept-warnings` only for warnings that were reviewed (e.g. the placement warning
    on a 4-core host). Commit the ledgers/reports/summaries after each block (small files only,
    see `.gitignore`).
-9. **QC.** In each `report.md`: every run `ok` or rerun; `host_cpu_other` < 1 core; the
+9. **QC.** Automatic (planner, Phase 5.5): a run flagged `host-disturbed` (slow rounds,
+   or slow compute per step for dynamic runs) is marked `qc_flagged` and its cell rerun
+   **once**; if the rerun is flagged again it is kept, its `qc` column says "(kept: flagged
+   again after one rerun)", and the report must list it. Never rerun by hand beyond that.
+   Runs with host interference > 1 core are `invalid` and rerun (at most `max_attempts` = 3
+   attempts in all). In each `report.md`: every run `ok` or kept-after-rerun; `host_cpu_other` < 1 core; the
    calibration and power profile identical across all runs of a block (manifests); the
    achieved slowdowns recorded as a covariate.
 10. **Analysis.** Per block and scenario: mean ± sd over seeds of area, final test accuracy,

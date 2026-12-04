@@ -1,0 +1,36 @@
+# Fresh rerun of p55_add_check (restarted on request; the first batch was interrupted by an app restart, one invalid attempt).
+# Phase 5.5 DEV check of ADD with state reporting (probes of idle unselected clients every
+# round, planner decision 1a): harsh links / mild system / alpha 0.5, K 25, 600 s, seed 0, val.
+# theta_rel 1.5 and 6.0, eps_rel 0.5, plus a FedAvg reference. Compare with Phase 5's DEV
+# add_harsh (theta 0.4, eps 0.5, no state reporting: c0 alone in 49 of 52 rounds).
+#   sg docker -c 'python3 -m emu.batch configs/batches/p55_add_dev.toml --accept-warnings'
+name = "p55_add_dev"
+order_seed = 55
+
+[[cells]]
+id = "add_th1.5_eps0.5"
+config = "configs/p5/add.toml"
+seeds = [0]
+group = "harsh"
+[cells.set]
+"label" = "DEV"
+"strategy.theta_rel" = 1.5
+"strategy.eps_rel" = 0.5
+
+[[cells]]
+id = "add_th6.0_eps0.5"
+config = "configs/p5/add.toml"
+seeds = [0]
+group = "harsh"
+[cells.set]
+"label" = "DEV"
+"strategy.theta_rel" = 6.0
+"strategy.eps_rel" = 0.5
+
+[[cells]]
+id = "fedavg_ref"
+config = "configs/p5/sync.toml"
+seeds = [0]
+group = "harsh"
+[cells.set]
+"label" = "DEV"

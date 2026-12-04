@@ -1025,3 +1025,120 @@ calibration, tests, estimate, tuning + freeze, blocks, QC, analysis).
    estimate stays > 30 h, or prefer E (2 seeds everywhere)?
 4. Compute-based QC flags c0 on the 4-core laptop. On the target, should flagged dynamic
    runs be rerun automatically (as now for stable runs) or only reported?
+
+## Phase 5.5: ADD state reporting, QC rerun-once rule, plan decisions (2026-12-04)
+
+**Goal:** apply the planner's review of Phase 5: (1a) ADD state reporting for all devices
+every round, (1b) a wider ADD target grid with per-client coverage, (2) area rule for every
+method, (3) the machine-time decision rule, (4) QC rerun-once; then a DEV check of the new
+ADD. Worked unattended. Restarted once on request (the first DEV batch was interrupted
+by an app restart; it is kept as `results/batches/p55_add_check`, the numbers below are
+from the fresh rerun `p55_add_dev`).
+
+**Planner decisions, applied**
+1. (a) ADD state reporting (`fl/strategies/add.py`, `fl/protocol.py` PROBE/PROBE_REPLY,
+   `srv.probe`, client answers at once with its last measured time per SGD step): at every
+   round start, each connected, idle (not busy with an expired task, no probe in flight),
+   unselected client runs a timed probe 0.2 s after the round's task sends: an empty
+   exchange (t0), then 256 KiB down + 256 KiB up (t1). T_link = t0 + max(t1 − t0, 0) ×
+   (S_down + S_up) / (2 × 256 KiB); compute = K × the reported step time (or the calibration
+   prior `prior_compute_s` before the client has trained); T_i(probe) = T_link + compute +
+   0.1 s. It is one more observation in the client's median-of-3 history. Probe bytes are
+   counted separately (`traffic.probe_down/probe_up`, per client too; ledger/report column
+   `probe MB`) and are included in bytes_down/up, so MB-to-target pays for them.
+   Diagnostics: `add_probe` events (t0, t1, link, compute, source) and `add_probe_check`
+   (measured turnaround / latest probe estimate). `state_report = false` restores Phase 5.
+   Tests: hand-computed estimates with a controlled clock (prior and measured compute, link
+   scaled to the model size, t1 < t0 clamped), no probes for selected / busy / departed
+   clients or with state_report off, probe byte accounting, and a real-TCP run where the
+   never-selected client's fresh estimate replaces its stale prior and it gets selected.
+   (b) `final_tuning_dyn.toml`: ADD θ_rel ∈ {0.4, 1.5, 3.0, 6.0} × ε_rel ∈ {0.5, 1.0}
+   (8 cells), area rule, ties to (0.4, 0.5). The freeze tables (`emu/freeze.py`) now list
+   `accepted_by_client` and `clients_covered` next to area and final accuracy.
+2. Area rule for every method kept; final accuracy is already in every freeze table
+   (`final_val_acc`) and goes into the report alongside.
+3. `docs/EXPERIMENT_PLAN.md` §2: ≥ 48 continuous hours on the target → no cuts; otherwise
+   cuts A-D (3 seeds for the main comparisons), never E. Runbook step 6 updated.
+4. `emu/batch.py`: `qc_rerun_once = true` (set in every `final_*.toml`): a `host-disturbed`
+   run becomes `qc_flagged` and its cell is rerun once; flagged again → kept (`done`, qc
+   "... (kept: flagged again after one rerun)") and reported. Never more; QC reruns do not
+   use up `max_attempts`. Same for stable and dynamic runs. Host interference > 1 core
+   stays a validity rule (`invalid`, ≤ 3 attempts). Tests: flagged→clean, flagged twice
+   →kept with max_attempts 1. CLAUDE.md rule 15 updated (copied to AGENTS.md).
+
+**Commands**
+```
+sg docker -c 'docker run --rm -v "$PWD:/app" -w /app fl6g-torch:p1 python -m unittest discover -s tests -t .'
+sg docker -c 'python3 -m emu.batch configs/batches/p55_add_dev.toml --accept-warnings'
+python3 -m emu.plan configs/batches/final_*.toml
+```
+Tests: 130 pass (container).
+
+**DEV check (harsh / mild / α 0.5, K 25, 600 s, seed 0, val; `results/batches/p55_add_dev`)**
+
+| arm | area | final val | time to 0.70 (s) | versions | rounds (1/2/3/4 selected) | selected per client c0-c3 | accepted per client | probe MB |
+|---|---|---|---|---|---|---|---|---|
+| Phase 5 ADD θ 0.4 ε 0.5, no state reports | 0.5078 | 0.6506 | censored | 36 | 49/3/0/0 | 42/10/2/1 | c0:33 c1:3 c2:1 | 0 |
+| ADD θ 1.5 ε 0.5 + state reports | 0.5056 | 0.5858 | censored | 40 | 43/7/1/0 | 44/13/2/1 | c0:37 c1:3 | 58.8 |
+| **ADD θ 6.0 ε 0.5 + state reports** | **0.5422** | **0.7046** | **356** | 30 | 20/13/2/2 | 31/19/8/2 | c0:27 c1:12 c2:2 | 28.1 |
+| FedAvg (3× timeout) | 0.5062 | 0.7040 | 590 | 10 | – | – | c0:10 c1:9 c2:7 c3:2 | 0 |
+
+- With state reporting and θ_rel 6.0 (θ_T ≈ 20 s), ADD covers 3 clients (c1 12 updates
+  instead of 3), reaches 0.70 in 356 s (FedAvg: 590 s, Phase 5 ADD: never) and has the
+  best area of the four (0.542). Probe cost: 28 MB of 813 MB total traffic (3.5 %).
+- With θ_rel 1.5 coverage did not improve (c0 alone in 43 of 51 rounds): the probes keep
+  the unselected clients' estimates fresh, but those estimates are too high (next point),
+  so c1 still looks > θ_T slower than c0.
+- **Probe bias.** Median probe link estimate vs measured download+upload of real tasks in
+  the same runs: c1 26.5-36.1 s vs 12.8-19.0 s (≈ 2×), c2 25.9-28.9 s vs 29.2-38.2 s
+  (about right), c3 56-66 s vs 36-42 s (≈ 1.6×; n ≤ 2). A 256 KiB exchange reaches about
+  half the steady-state throughput of a 6.65 MB transfer (TCP ramp-up after idle on high-
+  RTT/lossy links) and the ×26 scaling to the model size amplifies it. Measured turnaround
+  / probe estimate: median 0.89 (θ 6.0, n = 3), 0.55 (θ 1.5, n = 2). Not corrected (the
+  probe size is the planner's); see open question 1.
+- All four ADD/DEV arms are single-seed dev-laptop runs.
+
+**Machine-time estimate** (`emu.plan`, dev-laptop calibration, 100 s/run overhead): 161 runs,
+**35.1 h** (final_tuning_dyn now 12 runs, 2.4 h), + QC reruns (≤ 1 per cell). Cuts A-D →
+~29.7 h; on a target available ≥ 48 h, no cuts.
+
+**Failed / caveats**
+- Host interference (Firefox, 1.24-1.31 cores; the user's session) invalidated two ADD
+  attempts (first batch: θ 1.5 during the app restart; fresh batch: θ 6.0 attempt 1, area
+  0.526, final 0.683); both rerun automatically. The QC compute flag (`host-disturbed`)
+  appears on all fresh runs (14-30 % of tasks, mostly c0: the dev-laptop placement artifact,
+  Phase 5); DEV runs are not rerun for it.
+- First DEV batch (`p55_add_check`, interrupted by the app quit and kept as a record):
+  θ 6.0 area 0.503 / final 0.694 (c0:21 c1:7 c2:1 c3:2); θ 1.5 area 0.472 / final 0.647
+  (attempt 2); FedAvg 0.494 / 0.703. Same picture as the fresh batch.
+
+**Deviations**
+- The probe starts 0.2 s after the round's task sends (`probe_delay_s`), so the server's
+  serialisation of 6.65 MB task frames is not timed (in a localhost test t0 > t1 without it).
+- A probe estimate is a history observation (median of 3 with measured turnarounds), not a
+  replacement of the estimate; damping as in Phase 5.
+
+**Decisions made unattended**
+1. Probe in two exchanges (empty + 256 KiB each way) to separate latency from per-byte time;
+   link scaled linearly to S_down + S_up; overhead 0.1 s (runlength OVERHEAD_S).
+2. Probe estimates join the median-of-3 history (unselected clients refresh within 2 rounds).
+3. Idle = connected, not busy with an expired task, not selected, no probe in flight;
+   profiling rounds send no probes (everyone is selected).
+4. ADD tie default for the widened grid: (θ_rel 0.4, ε_rel 0.5) (Phase 5's dev choice; the
+   old default 0.1 is no longer in the grid).
+5. QC rerun-once applies to the `host-disturbed` flag only; host interference keeps its
+   ≤ 3-attempt validity rule; QC reruns do not count towards `max_attempts`.
+6. The probe bias was measured and reported, not corrected.
+7. On "restart the entire prompt": re-read CLAUDE.md/PROGRESS.md, re-verified decisions 1-4
+   against the code, fixed a misplaced CLAUDE.md line, reran the DEV check from scratch
+   under a new batch name; committed code (530ff33) was kept, not reset.
+
+**Open questions for the planner**
+1. Probe bias (≈ 2× for c1): keep the 256 KiB probe literal, use a larger probe (e.g. 1-2
+   MB; more bytes), or correct it per client with the ratio of measured link time to probe
+   link time once a client has done a task?
+2. With state reporting, the best ADD arm is θ_rel 6.0 (largest in the grid). Add 10.0 to
+   the target grid in case the optimum is at the edge?
+3. FedAvg's runs are also flagged by the compute QC on this laptop (c0 placement); on the
+   target, if the flag persists for > 4-core hosts, should the factor 1.25 be revisited
+   before the final blocks?

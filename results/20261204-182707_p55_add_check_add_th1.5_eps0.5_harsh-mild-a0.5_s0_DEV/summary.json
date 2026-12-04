@@ -1,0 +1,231 @@
+{
+ "run_id": "20261204-182707_p55_add_check_add_th1.5_eps0.5_harsh-mild-a0.5_s0_DEV",
+ "strategy": {
+  "name": "add",
+  "params": {
+   "min_clients": 1,
+   "name": "add",
+   "rounds": 100000,
+   "theta_t_s": 4.91,
+   "epsilon_s": 1.637,
+   "history": 3,
+   "client": {
+    "lr": 0.05,
+    "batch_size": 32,
+    "local_steps": 25
+   },
+   "prior_times_s": [
+    3.273,
+    4.48,
+    9.964,
+    20.078
+   ],
+   "prior_compute_s": [
+    1.971,
+    1.977,
+    3.964,
+    8.178
+   ]
+  },
+  "profiling_rounds": 0,
+  "probe_estimates": 115,
+  "probe_ratio_median": 1.065,
+  "probe_ratio_n": 1
+ },
+ "stop_reason": "time_budget",
+ "versions": 36,
+ "t_end_s": 601.007,
+ "t_start_unix": 1796389115.682713,
+ "eval_set": "val",
+ "counters": {
+  "joins": 7,
+  "dispatched": 56,
+  "probes_sent": 233,
+  "probes_answered": 231,
+  "accepted": 37,
+  "expired": 18,
+  "commits": 36,
+  "eval_skipped": 29,
+  "rejected_late": 19,
+  "rounds_skipped": 13,
+  "leaves": 6,
+  "rejoins": 3
+ },
+ "bytes_sent": 396440449,
+ "bytes_recv": 402837437,
+ "model_bytes": 6653480,
+ "traffic": {
+  "bytes_down": 396440449,
+  "bytes_up": 402837437,
+  "extra_down": 0,
+  "extra_up": 0,
+  "probe_down": 30427570,
+  "probe_up": 30167393,
+  "per_client": {
+   "0": {
+    "down": 279477429,
+    "up": 279480960,
+    "extra_down": 0,
+    "extra_up": 0
+   },
+   "1": {
+    "down": 80811136,
+    "up": 87467503,
+    "extra_down": 0,
+    "extra_up": 0,
+    "probe_down": 7606885,
+    "probe_up": 7607842
+   },
+   "2": {
+    "up": 23812027,
+    "down": 24073555,
+    "probe_down": 10754550,
+    "probe_up": 10493346,
+    "extra_down": 0,
+    "extra_up": 0
+   },
+   "3": {
+    "down": 12078329,
+    "up": 12076947,
+    "probe_down": 12066135,
+    "probe_up": 12066205
+   }
+  }
+ },
+ "metrics": {
+  "time_budget_s": 600.0,
+  "acc_time_area": 0.48628747033333314,
+  "final_accuracy": 0.5976,
+  "time_to_target": {
+   "target": 0.7,
+   "t_s": null,
+   "censored": true
+  },
+  "mb_to_target": {
+   "target": 0.7,
+   "mb": null,
+   "censored": true
+  },
+  "accepted_by_client": {
+   "0": 34,
+   "1": 3
+  },
+  "rejected_by_reason": {
+   "late": 19
+  },
+  "staleness": {
+   "n": 37,
+   "mean": 0.0,
+   "p50": 0,
+   "p95": 0,
+   "max": 0,
+   "per_client": {
+    "0": {
+     "n": 34,
+     "mean": 0.0,
+     "p50": 0,
+     "p95": 0,
+     "max": 0
+    },
+    "1": {
+     "n": 3,
+     "mean": 0.0,
+     "p50": 0,
+     "p95": 0,
+     "max": 0
+    }
+   }
+  },
+  "achieved_slowdown": {
+   "0": {
+    "step_ms": 90.76,
+    "achieved": 1.169,
+    "target": 1.0,
+    "n_tasks": 34
+   },
+   "1": {
+    "step_ms": 64.46,
+    "achieved": 0.831,
+    "target": 1.0,
+    "n_tasks": 3
+   }
+  }
+ },
+ "final_accuracy": 0.5976,
+ "final_version_evaluated": 36,
+ "best_accuracy": 0.6524,
+ "timing": {
+  "clock": "unix time on the shared host clock (see fl/server.py)",
+  "clients": {
+   "0": {
+    "download_s": {
+     "median": 3.056,
+     "total": 113.09
+    },
+    "queue_s": {
+     "median": 0.003,
+     "total": 0.12
+    },
+    "compute_s": {
+     "median": 2.269,
+     "total": 79.69
+    },
+    "upload_s": {
+     "median": 3.218,
+     "total": 111.23
+    },
+    "turnaround_s": {
+     "median": 8.597,
+     "total": 304.19
+    },
+    "idle_wait_s": {
+     "median": 0.03,
+     "total": 22.68
+    },
+    "n_tasks": 34
+   },
+   "1": {
+    "download_s": {
+     "median": 6.329,
+     "total": 24.07
+    },
+    "queue_s": {
+     "median": 0.004,
+     "total": 0.01
+    },
+    "compute_s": {
+     "median": 1.611,
+     "total": 5.15
+    },
+    "upload_s": {
+     "median": 7.916,
+     "total": 25.85
+    },
+    "turnaround_s": {
+     "median": 15.865,
+     "total": 55.09
+    },
+    "idle_wait_s": {
+     "median": 8.842,
+     "total": 253.22
+    },
+    "n_tasks": 3
+   }
+  },
+  "aggregation_s": {
+   "median": 0.0205,
+   "total": 0.817
+  },
+  "round_s": {
+   "median": 8.655,
+   "min": 6.124,
+   "max": 27.43
+  }
+ },
+ "server_cgroup": {
+  "memory_peak_mb": 506.5,
+  "cpu_usage_s": 308.09,
+  "nr_throttled": 0,
+  "throttled_s": 0.0
+ }
+}

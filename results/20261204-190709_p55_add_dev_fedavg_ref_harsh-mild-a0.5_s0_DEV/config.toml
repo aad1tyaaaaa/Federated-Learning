@@ -1,0 +1,41 @@
+# Phase 5 base for the synchronous arms (fedavg 3x timeout, fedavg_wait): harsh links /
+# mild system / alpha 0.5, K = 25, 600 s budget, eval on val. Cells override network, label.
+name = "p5"
+seed = 0
+model = "mcmahan_cnn"
+image = "fl6g-torch:p1"
+label = "TUNING"
+
+[scenario]
+network = "harsh"
+system = "mild"
+alpha = 0.5
+
+[data]
+val_size = 5000
+split_seed = 0
+
+[server]
+memory = "1g"
+threads = 2
+eval_set = "val"
+eval_min_interval_s = 10  # same eval cadence rule for every arm (Phase 4)
+max_wall_s = 600
+time_budget_s = 600
+target_accuracy = 0.70
+port = 7000
+
+[strategy]
+name = "fedavg"
+rounds = 1000
+fraction = 1.0
+min_clients = 2
+round_timeout_s = "auto"
+
+[strategy.client]
+lr = 0.05
+batch_size = 32
+local_steps = 25
+
+[client_defaults]
+memory = "768m"

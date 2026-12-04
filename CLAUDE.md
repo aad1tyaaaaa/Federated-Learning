@@ -86,13 +86,14 @@ profile, so dev benchmarks are not representative.
   `fedavg_wait` (no timeout: the straggler-cost baseline), `fedprox`, `scaffold`, `fednova`,
   `fedasync`, `fedbuff`, `fedat` (async: `fl/strategies/asyncbase.py`; eval every >= 10 s of
   wall clock by default, staleness stats in every summary), `safa`, `add` (dynamicity;
-  T_lim / theta_T / epsilon resolved from the calibration by the orchestrator).
+  T_lim / theta_T / epsilon resolved from the calibration by the orchestrator; ADD's idle
+  unselected clients report state every round by timed probes, bytes counted separately).
+  Each docstring has the paper's equations and every engine-specific choice.
 - A cancelled task's re-sent update (client reconnected) is judged by the strategy
   (`judge_resend`): sync rejects it, async/SAFA accept it under their staleness rules.
   Sync rounds preempt a client's expired/cancelled task when re-tasking it (`preempt_task`).
 - Budgets of the final runs are host-agnostic: `server.budget_rounds` x the predicted healthy
   round of `server.budget_ref` on this host's calibration (`emu/runlength.budget`).
-  Each docstring has the paper's equations and every engine-specific choice.
 - Method state that travels with the model (SCAFFOLD controls) uses extra tensors in the
   same frames and is counted separately in traffic stats.
 - Dataset/model to start: Fashion-MNIST + small CNN. Dirichlet label partitioning with
@@ -133,8 +134,10 @@ profile, so dev benchmarks are not representative.
     non-container host processes (`manifest.host_interference`). A batch marks a run
     `invalid` and reruns it when the mean exceeds `max_host_cpu` (default 1.0 core), and
     flags a done run `host-disturbed` in the ledger `qc` column when > `qc_slow_pct`
-    (default 10 %) of its rounds exceed 1.07x its p25 round time. Keep the host idle
-    (no browser video) during batches.
+    (default 10 %) of its rounds exceed 1.07x its p25 round time (dynamic runs: compute
+    per step > 1.25x the client's p25). Final batches (`qc_rerun_once = true`): a flagged
+    run is rerun **once**; flagged again, it is kept and reported. Never loop. Keep the
+    host idle (no browser video) during batches.
 
 ## Workflow (from the planner)
 
