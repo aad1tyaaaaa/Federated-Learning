@@ -28,6 +28,12 @@ Engine-specific choices (the paper assumes every selected client returns):
   * `partial_work` (default false) + `work_budget_s`: every task carries a training time
     budget; the client stops early at the budget and reports n_steps (FedProx's variable
     local work; FedAvg's paper instead drops stragglers). Off for FedAvg baselines.
+  * Preemption (Phase 5): a client whose previous task expired or was cancelled may still
+    be training it (or have it queued). Its new task carries `preempt_task`, so the client
+    drops that stale work and starts the new round's task at once, instead of queueing the
+    new task behind work whose update would be rejected anyway (without this, one missed
+    deadline makes every later task of that client late too). Never applies on stable links
+    where nothing expires.
   * `weighting` = "samples" (default, the paper's n_k / m_t) or "uniform" (1/|received|,
     as SCAFFOLD's server averages; used to test SCAFFOLD against FedAvg).
 
@@ -65,6 +71,7 @@ def weighted_average(updates: list[tuple[float, "OrderedDict[str, np.ndarray]"]]
 
 class FedAvg(Strategy):
     name = "fedavg"
+    preempt_stale = True   # see "Preemption" in the module docstring
 
     def __init__(self, params: dict):
         super().__init__(params)
@@ -93,6 +100,7 @@ class FedAvg(Strategy):
         self.results: list[Update] = []
         self.round_started_at = 0.0
         self._waiting = False
+        self.last_task: dict[int, Task] = {}
 
     def on_start(self, srv) -> None:
         self.start_round(srv)
@@ -121,7 +129,12 @@ class FedAvg(Strategy):
         srv.log("round_start", round=self.round, selected=selected, version=srv.version,
                 timeout_s=self.round_timeout_s)
         for cid in selected:
-            task = srv.dispatch(cid, self.client_config(srv, cid), self.round, self.round_timeout_s)
+            prev = self.last_task.get(cid)
+            pre = (prev.task_id if self.preempt_stale and prev is not None
+                   and prev.state in ("expired", "cancelled") else None)
+            task = srv.dispatch(cid, self.client_config(srv, cid), self.round, self.round_timeout_s,
+                                preempt_task=pre)
+            self.last_task[cid] = task
             self.pending.add(task.task_id)
 
     def validate(self, srv, upd: Update):

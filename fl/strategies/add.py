@@ -45,10 +45,17 @@ Mapping onto what our server can measure (Phase 5; the server cannot query FLOPS
     r(q_i) (preset rate) known. The orchestrator passes it as `prior_times_s`. Without it
     (uncalibrated SMOKE runs), a client with no estimate makes the round a profiling round:
     every available client is selected with no deadline.
-  * A selected client that misses the deadline (task expired) contributes its elapsed time
-    at expiry as an observation (a lower bound of its true time).
+  * A selected client that misses the deadline (its task expires at D) is still busy with
+    that task: it is NOT available in the following rounds until its late update arrives
+    (rejected as "late" by the server, logged), and that update's measured completion time
+    is recorded as an observation (on_update_rejected). This keeps the estimates honest
+    (a censored "> D" would only creep up by epsilon per miss) and matches the paper's
+    available set: an MD that is still computing cannot take new parameters. If the client
+    disconnects meanwhile, the elapsed time at expiry (a lower bound) is recorded instead.
+    FedAvg's preemption of stale tasks is therefore not used by ADD (preempt_stale = False).
   * Available set A = the connected clients at the round start (an outage = out of
-    coverage). Unselected clients get no fresh measurement: their estimate stays at their
+    coverage) that are not busy with an expired task. If none is available, the round
+    waits (round_wait) and retries every 0.5 s. Unselected clients get no fresh measurement: their estimate stays at their
     last observations (the paper's MDs report fresh state every round; we cannot see
     a channel that recovered without a task). Documented as a limitation.
   * Deadline D is measured from each task's dispatch (the server's task deadline);
@@ -86,6 +93,7 @@ def add_deadline(times: dict, theta: float, eps: float) -> tuple[list, float, fl
 
 class ADD(FedAvg):
     name = "add"
+    preempt_stale = False
 
     def __init__(self, params: dict):
         bad = [k for k in ("round_timeout_s", "fraction", "partial_work") if k in params]
@@ -108,6 +116,7 @@ class ADD(FedAvg):
             lambda: collections.deque(maxlen=self.hist_len))
         self.last: dict = {}
         self.n_profiling = 0
+        self.busy: dict[int, Task] = {}   # cid -> expired task whose late update has not arrived
 
     def estimate(self, cid: int) -> Optional[float]:
         h = self.hist.get(cid)
@@ -116,7 +125,7 @@ class ADD(FedAvg):
         return self.prior.get(cid)
 
     def select(self, srv) -> list[int]:
-        avail = srv.connected()
+        avail = self.available(srv)
         est = {c: self.estimate(c) for c in avail}
         if any(v is None for v in est.values()):
             self.n_profiling += 1
@@ -138,8 +147,35 @@ class ADD(FedAvg):
         super().on_update(srv, upd)
 
     def on_task_expired(self, srv, task: Task) -> None:
-        self.observe(task.cid, srv.now() - task.sent_at)   # lower bound (censored)
+        self.busy[task.cid] = task
         super().on_task_expired(srv, task)
+
+    def on_update_rejected(self, srv, task: Task, reason: str, received_at: float) -> None:
+        if self.busy.get(task.cid) is task:
+            del self.busy[task.cid]
+            if reason == "late":
+                self.observe(task.cid, received_at - task.sent_at)   # true completion time
+                srv.log("add_late_observed", cid=task.cid, task=task.task_id,
+                        t_s=round(received_at - task.sent_at, 3))
+
+    def on_client_left(self, srv, cid: int) -> None:
+        t = self.busy.pop(cid, None)
+        if t is not None and t.deadline_at is not None:
+            self.observe(cid, t.deadline_at - t.sent_at)              # lower bound (censored)
+        super().on_client_left(srv, cid)
+
+    def available(self, srv) -> list[int]:
+        return [c for c in srv.connected() if c not in self.busy]
+
+    def start_round(self, srv) -> None:
+        if (srv.stop_reason is None and self.round < self.rounds and srv.connected()
+                and not self.available(srv)):
+            if not self._waiting:
+                srv.log("round_wait", round=self.round, connected=srv.connected(), busy=sorted(self.busy))
+                self._waiting = True
+            srv.call_later(0.5, lambda: self.start_round(srv))
+            return
+        super().start_round(srv)
 
     def round_info(self, srv) -> dict:
         return {k: v for k, v in self.last.items() if k != "estimates"}

@@ -12,7 +12,8 @@ Server API available to strategies (see fl/server.py):
     srv.connected()                sorted list of connected client ids
     srv.n_samples(cid)             client's reported local sample count
     srv.rng                        numpy Generator seeded from the run seed
-    srv.dispatch(cid, cfg, round_, deadline_s=None) -> Task
+    srv.dispatch(cid, cfg, round_, deadline_s=None, preempt_task=None) -> Task
+                                   (preempt_task: the client drops that task's training)
     srv.expire(task_id)            expire an outstanding task now (its late update is rejected)
     srv.cancel(task_id, reason)    cancel an outstanding task (e.g. SAFA's forced sync of a
                                    deprecated client); a re-sent update goes to judge_resend
@@ -115,6 +116,10 @@ class Strategy:
         return "stale" if srv.version > task.base_version else "late"
 
     def on_update(self, srv, upd: Update) -> None: ...
+
+    def on_update_rejected(self, srv, task: Task, reason: str, received_at: float) -> None:
+        """An update for this client's own task was rejected (after the server's bookkeeping).
+        E.g. ADD observes the true completion time of a late update."""
     def on_task_expired(self, srv, task: Task) -> None: ...
     def on_task_cancelled(self, srv, task: Task) -> None: ...
 

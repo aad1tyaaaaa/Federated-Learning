@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import math
 import datetime as dt
 import hashlib
 import json
@@ -206,6 +207,7 @@ class Run:
                                             "file": os.path.relpath(calibrate.cal_path(fp), REPO),
                                             "t_ref_ms": cal["t_ref_ms"]}
         self.resolve_quotas()
+        self.resolve_budget()
 
     def resolve_quotas(self):
         sysname = (self.scenario or {}).get("system")
@@ -231,6 +233,23 @@ class Run:
                 if q is None:
                     raise OrchestratorError("client needs `cpus` or `speed`")
                 c["cpus"], c["cpus_source"] = float(q), "speed (uncalibrated, SMOKE)"
+
+    def resolve_budget(self):
+        """Host-agnostic budgets (Phase 5, final plan): [server] budget_rounds = N sets
+        max_wall_s = time_budget_s = N x the predicted healthy FedAvg round of a reference
+        scenario (budget_ref = {system, network, local_steps}; default: this run's scenario
+        and K), rounded up to 10 s, at least budget_min_s (e.g. so the harsh preset's
+        fixed-time outages fall inside the run). Every arm of a block uses the same reference,
+        so compared arms get the same budget on a host; on a faster host the budget shrinks
+        with the rounds it takes. Model bytes are the plain model's for every method."""
+        s = self.cfg.setdefault("server", {})
+        if not s.get("budget_rounds"):
+            return
+        if self.calibration is None:
+            raise OrchestratorError("budget_rounds needs a calibration (no budget for SMOKE runs)")
+        bud = runlength.budget(self.cfg, self.calibration)
+        s["max_wall_s"] = s["time_budget_s"] = bud["budget_s"]
+        self.manifest["budget"] = bud
 
     def shards(self) -> dict:
         d = self.cfg.get("data", {})

@@ -150,7 +150,8 @@ class Server:
                 fn()
         asyncio.get_running_loop().call_later(delay_s, guarded)
 
-    def dispatch(self, cid: int, cfg: dict, round_: int, deadline_s: Optional[float] = None) -> Task:
+    def dispatch(self, cid: int, cfg: dict, round_: int, deadline_s: Optional[float] = None,
+                 preempt_task: Optional[int] = None) -> Task:
         now = self.now()
         k = self.n_dispatched[cid]
         self.n_dispatched[cid] += 1
@@ -164,8 +165,11 @@ class Server:
                   "deadline_s": deadline_s, "t_dispatch_unix": task.sent_at_unix}
         hx, extras = self.strategy.task_payload(self, task)
         header.update(hx)
+        if preempt_task is not None:
+            header["preempt_task"] = preempt_task   # the client drops that task's training (fl/client.py)
         self.log("dispatch", cid=cid, task=task.task_id, round=round_, k=k, version=self.version,
-                 deadline_s=deadline_s, **({"extra_bytes": _nbytes(extras)} if extras else {}))
+                 deadline_s=deadline_s, **({"preempt_task": preempt_task} if preempt_task is not None else {}),
+                 **({"extra_bytes": _nbytes(extras)} if extras else {}))
         self.counters["dispatched"] += 1
         tensors = {**self.weights, **extras} if extras else self.weights
         asyncio.ensure_future(self._send_task(task, header, tensors, _nbytes(extras)))
@@ -355,6 +359,8 @@ class Server:
                                                    "reason": reason}))
             if own_outstanding:
                 self.strategy.on_task_cancelled(self, task)
+            if task is not None and task.cid == cid:
+                self.strategy.on_update_rejected(self, task, reason, now)
             return
         if task.state == "cancelled":
             self.counters["accepted_resend"] += 1

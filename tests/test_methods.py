@@ -293,9 +293,10 @@ class TestScaffoldEngine(unittest.IsolatedAsyncioTestCase):
         """A late (rejected) update: the client discards c_i+, the server never applied it."""
         out = self.out("late")
 
-        def slow_c2(*a):
+        def slow_c2(model, x, y, cfg, *a):
+            # ignore the server's preemption (Phase 5) so that the late update is really sent
             time.sleep(4.0)
-            return local_train(*a)
+            return local_train(model, x, y, {k: v for k, v in cfg.items() if k != "_stop"}, *a)
         strat = strategy("scaffold", rounds=3, round_timeout_s=3.0)
         summary, srv, clients = await run(out, self.shards, strat, self.dirs, {2: {"train_fn": slow_c2}})
         ev = events(out)

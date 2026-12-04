@@ -319,6 +319,14 @@ def report(batch: dict, out_dir: str, rows: list[dict]) -> str:
                      f"{r['bytes_down_mb']} ({r['extra_down_mb']}) | "
                      f"{r['bytes_up_mb']} ({r['extra_up_mb']}) | {r['wall_s']} | {r.get('qc', '')} | `{r['run_id']}` |")
         L.append("")
+        try:
+            from . import outages
+            res = [outages.analyze(os.path.join(REPO, "results", r["run_id"])) for r in rs]
+            if any(x["outages"] for x in res):
+                L += ["Outages (emu/outages.py): recovery = rejoin -> the client's next accepted update.", "",
+                      outages.markdown(res, [f"{r['cell']} s{r['seed']}" for r in rs]), ""]
+        except (OSError, ValueError, KeyError) as e:
+            L += [f"(outage analysis failed: {e})", ""]
         png = f"plot_{g or 'all'}.png".replace(" ", "_")
         plots.append((png, rs, g, es))
         L += [f"![{g}]({png})", "", f"Accuracy vs cumulative traffic (MB down + up, all clients):", "",

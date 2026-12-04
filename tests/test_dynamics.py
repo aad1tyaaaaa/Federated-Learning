@@ -326,10 +326,58 @@ class TestADDEngine(unittest.IsolatedAsyncioTestCase):
         await flush()
         self.assertEqual(srv.version, 1)
         assert_same(self, srv.weights, wa([(100, y0), (200, y1)]))
-        self.assertEqual(len(srv.strategy.hist[2]), 1)       # censored observation recorded
-        cl[2].update(cl[2].tasks()[0], y1)
+        st = srv.strategy
+        self.assertEqual(len(st.hist[2]), 0)                  # no observation yet: c2 still busy
+        self.assertIn(2, st.busy)
+        self.assertNotIn(2, st.available(srv))
+        self.assertEqual(len(cl[2].tasks()), 1)               # round 1 did not re-select c2
+        self.assertNotIn("preempt_task", cl[2].tasks()[0])
+        t2 = cl[2].tasks()[0]
+        srv.strategy.hist[2].clear()
+        cl[2].update(t2, y1)
         await flush()
         self.assertEqual(cl[2].replies()[-1]["reason"], "late")
+        self.assertNotIn(2, st.busy)                          # available again
+        self.assertEqual(len(st.hist[2]), 1)                  # true (late) completion time observed
+        ev = [e for e in _events(srv) if e["ev"] == "add_late_observed"]
+        self.assertEqual(ev[-1]["cid"], 2)
+
+    async def test_busy_client_left_records_lower_bound(self):
+        c = add_cfg(prior_times_s=[5.0, 5.5, 6.0, 20.0])
+        srv = Server(c, build_strategy(c["strategy"]))
+        cl = [FakeClient(srv, i, NS[i]) for i in range(4)]
+        for x in cl:
+            x.hello()
+        await flush()
+        t2 = cl[2].tasks()[0]
+        srv.expire(t2["task_id"])
+        await flush()
+        srv.on_disconnect(2, cl[2].token, reason="hb_timeout")
+        st = srv.strategy
+        self.assertNotIn(2, st.busy)
+        self.assertEqual(len(st.hist[2]), 1)                  # elapsed time at expiry (lower bound)
+
+
+class TestFedAvgPreemptsStale(unittest.IsolatedAsyncioTestCase):
+    async def test_expired_task_preempted_on_next_dispatch(self):
+        c = {"seed": 0, "model": "mcmahan_cnn", "min_clients": 3,
+             "strategy": {"name": "fedavg", "rounds": 3, "min_clients": 2, "round_timeout_s": 1000,
+                          "client": {"lr": 0.05, "batch_size": 16, "local_steps": 3}}}
+        srv = Server(c, build_strategy(c["strategy"]))
+        cl = [FakeClient(srv, i, 100) for i in range(3)]
+        for x in cl:
+            x.hello()
+        await flush()
+        t2 = cl[2].tasks()[0]
+        for i in (0, 1):
+            cl[i].update(cl[i].tasks()[0], scaled(srv.weights, 1.0))
+        await flush()
+        srv.expire(t2["task_id"])
+        await flush()
+        self.assertEqual(srv.version, 1)
+        nxt = cl[2].tasks()[-1]
+        self.assertEqual(nxt.get("preempt_task"), t2["task_id"])
+        self.assertNotIn("preempt_task", cl[0].tasks()[-1])
 
 
 class TestPreempt(unittest.TestCase):

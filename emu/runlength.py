@@ -63,3 +63,29 @@ def predict_round(step_ms: list[float], K: int, model_bytes: int, links_: list[t
     r = max(p["total_s"] for p in per) + AGG_S
     return {"clients": per, "round_s": round(r, 3), "overhead_s": overhead_s,
             "run_40_rounds_min": round(40 * r / 60, 1)}
+
+
+MODEL_BYTES = {"mcmahan_cnn": 6_653_480}
+
+
+def budget(cfg: dict, cal: dict) -> dict | None:
+    """Host-agnostic run budget (Phase 5): cfg["server"]["budget_rounds"] = N ->
+    N x the predicted healthy FedAvg round of the reference scenario (server.budget_ref =
+    {system, network, local_steps}, default the run's own), rounded up to 10 s, at least
+    server.budget_min_s. Uses the host calibration `cal` (its per-preset step times).
+    None when the config has no budget_rounds."""
+    from . import presets
+    s = cfg.get("server", {})
+    n = s.get("budget_rounds")
+    if not n:
+        return None
+    ref = dict(s.get("budget_ref") or {})
+    sc = cfg.get("scenario") or {}
+    sysname, net = ref.get("system", sc.get("system")), ref.get("network", sc.get("network"))
+    K = int(ref.get("local_steps", cfg["strategy"].get("client", {}).get("local_steps", 50)))
+    steps = cal["presets"][sysname]["step_ms"]
+    links_, _ = presets.network(net, len(steps))
+    pred = predict_round(steps, K, MODEL_BYTES[cfg.get("model", "mcmahan_cnn")], links_)
+    b = max(math.ceil(float(n) * pred["round_s"] / 10.0) * 10.0, float(s.get("budget_min_s", 0)))
+    return {"rounds": n, "ref": {"system": sysname, "network": net, "local_steps": K},
+            "ref_round_s": pred["round_s"], "min_s": s.get("budget_min_s"), "budget_s": b}
