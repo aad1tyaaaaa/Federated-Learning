@@ -1,0 +1,556 @@
+{
+ "schema_version": 2,
+ "host": "fl6g",
+ "git": {
+  "commit": "7698d0cf2a66cb8620d895cf6a6c5e18c17ec7f4",
+  "dirty": true
+ },
+ "checks": {
+  "docker_daemon": true,
+  "docker_not_desktop": true,
+  "cgroup_v2": true,
+  "netem_delay": true,
+  "netem_loss": true,
+  "tbf_rate": true,
+  "netem_tbf_chain": true,
+  "ifb": true,
+  "cgroup_cpu_max": true,
+  "cgroup_memory_max": true,
+  "cgroup_cpuset": true
+ },
+ "all_required_passed": true,
+ "warnings": [],
+ "profile": {
+  "hostname": "fl6g",
+  "os": {
+   "pretty": "Ubuntu 24.04.5 LTS",
+   "id": "ubuntu",
+   "codename": "noble",
+   "kernel": "6.8.0-147-generic",
+   "arch": "x86_64"
+  },
+  "cpu": {
+   "model": "06/9e",
+   "logical": 12,
+   "physical": 12,
+   "hybrid": false
+  },
+  "topology": {
+   "online": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11
+   ],
+   "hybrid": false,
+   "physical_cores": [
+    {
+     "package": 0,
+     "core_id": 0,
+     "cpus": [
+      0
+     ],
+     "type": "uniform",
+     "max_mhz": null
+    },
+    {
+     "package": 0,
+     "core_id": 1,
+     "cpus": [
+      1
+     ],
+     "type": "uniform",
+     "max_mhz": null
+    },
+    {
+     "package": 0,
+     "core_id": 2,
+     "cpus": [
+      2
+     ],
+     "type": "uniform",
+     "max_mhz": null
+    },
+    {
+     "package": 0,
+     "core_id": 3,
+     "cpus": [
+      3
+     ],
+     "type": "uniform",
+     "max_mhz": null
+    },
+    {
+     "package": 0,
+     "core_id": 4,
+     "cpus": [
+      4
+     ],
+     "type": "uniform",
+     "max_mhz": null
+    },
+    {
+     "package": 0,
+     "core_id": 5,
+     "cpus": [
+      5
+     ],
+     "type": "uniform",
+     "max_mhz": null
+    },
+    {
+     "package": 0,
+     "core_id": 6,
+     "cpus": [
+      6
+     ],
+     "type": "uniform",
+     "max_mhz": null
+    },
+    {
+     "package": 0,
+     "core_id": 7,
+     "cpus": [
+      7
+     ],
+     "type": "uniform",
+     "max_mhz": null
+    },
+    {
+     "package": 0,
+     "core_id": 8,
+     "cpus": [
+      8
+     ],
+     "type": "uniform",
+     "max_mhz": null
+    },
+    {
+     "package": 0,
+     "core_id": 9,
+     "cpus": [
+      9
+     ],
+     "type": "uniform",
+     "max_mhz": null
+    },
+    {
+     "package": 0,
+     "core_id": 10,
+     "cpus": [
+      10
+     ],
+     "type": "uniform",
+     "max_mhz": null
+    },
+    {
+     "package": 0,
+     "core_id": 11,
+     "cpus": [
+      11
+     ],
+     "type": "uniform",
+     "max_mhz": null
+    }
+   ]
+  },
+  "memory_mib": {
+   "MemTotal": 11952,
+   "MemAvailable": 11379,
+   "SwapTotal": 0,
+   "SwapFree": 0
+  },
+  "cpufreq": {
+   "driver": null,
+   "governor": null,
+   "epp": null,
+   "no_turbo": null,
+   "boost": null,
+   "min_perf_pct": null,
+   "power_profile": null,
+   "platform_profile": null,
+   "on_ac": null
+  },
+  "cgroup": {
+   "v2": true,
+   "controllers": "cpuset cpu io memory hugetlb pids rdma misc"
+  },
+  "kernel_modules": {
+   "sch_netem": {
+    "config": "m",
+    "loaded": true
+   },
+   "sch_tbf": {
+    "config": "m",
+    "loaded": true
+   },
+   "ifb": {
+    "config": "m",
+    "loaded": true
+   },
+   "sch_htb": {
+    "config": "m",
+    "loaded": false
+   }
+  },
+  "docker": {
+   "installed": true,
+   "client": "29.10.1",
+   "context": "default",
+   "server": "29.10.1",
+   "cgroup_driver": "systemd",
+   "cgroup_version": "2",
+   "storage": "overlayfs",
+   "data_root": "/var/lib/docker",
+   "os": "Ubuntu 24.04.5 LTS",
+   "security": "name=apparmor,profile=default,name=seccomp,profile=builtin,name=cgroupns",
+   "rootless": false,
+   "docker_desktop": false
+  },
+  "python": "3.12.3",
+  "placement": {
+   "n_clients": 4,
+   "clients_cpuset": [
+    "1",
+    "2",
+    "3",
+    "4"
+   ],
+   "server_cpuset": "0,5,6,7,8,9,10,11",
+   "bench_cpuset": "1",
+   "clients_sharing_server_core": [],
+   "warnings": []
+  }
+ },
+ "net": {
+  "baseline_ping": {
+   "sent": 100,
+   "received": 100,
+   "loss_pct": 0.0,
+   "rtt_min_ms": 0.03,
+   "rtt_avg_ms": 0.063,
+   "rtt_max_ms": 0.284
+  },
+  "netem_ping": {
+   "sent": 500,
+   "received": 492,
+   "loss_pct": 1.6,
+   "rtt_min_ms": 100.057,
+   "rtt_avg_ms": 101.894,
+   "rtt_max_ms": 116.66
+  },
+  "baseline_iperf3_mbps": 13612.0,
+  "tbf_iperf3_mbps": 9.42,
+  "chain_ping": {
+   "rtt_min_ms": 50.478,
+   "rtt_avg_ms": 53.58,
+   "rtt_max_ms": 70.472
+  },
+  "chain_iperf3_mbps": 4.73,
+  "ifb": true,
+  "cgroup_readback": {
+   "cpu.max": "50000 100000",
+   "memory.max": "536870912",
+   "memory.swap.max": "0",
+   "cpuset.cpus.effective": "0-1"
+  }
+ },
+ "bench": {
+  "isolated": [
+   {
+    "label": "isolated cpus=none",
+    "host": "fl6g",
+    "torch": "2.15.0+cpu",
+    "cpu_mhz_during": null,
+    "threads": 1,
+    "batch": 32,
+    "n_params": 1663370,
+    "model_bytes_fp32": 6653480,
+    "steps_measured": 360,
+    "wall_s": 25.047,
+    "step_ms_mean": 69.57,
+    "step_ms_median": 65.52,
+    "step_ms_p90": 81.46,
+    "step_ms_max": 86.99,
+    "samples_per_s": 460.0,
+    "epoch_s_est": 32.6,
+    "eval_2000_s": 1.726,
+    "rss_mb_after_import": 221.6,
+    "rss_mb_after_data": 274.8,
+    "peak_rss_mb": 550.4,
+    "cgroup": {
+     "cpu.max": "max 100000",
+     "cpuset.cpus.effective": "1",
+     "memory.max": "805306368",
+     "memory.peak_mb": 457.9,
+     "nr_throttled_during": 0,
+     "throttled_ms_during": 0.0
+    }
+   },
+   {
+    "label": "isolated cpus=1.0",
+    "host": "fl6g",
+    "torch": "2.15.0+cpu",
+    "cpu_mhz_during": null,
+    "threads": 1,
+    "batch": 32,
+    "n_params": 1663370,
+    "model_bytes_fp32": 6653480,
+    "steps_measured": 399,
+    "wall_s": 25.053,
+    "step_ms_mean": 62.79,
+    "step_ms_median": 61.26,
+    "step_ms_p90": 79.31,
+    "step_ms_max": 308.15,
+    "samples_per_s": 509.7,
+    "epoch_s_est": 29.4,
+    "eval_2000_s": 2.072,
+    "rss_mb_after_import": 221.7,
+    "rss_mb_after_data": 274.9,
+    "peak_rss_mb": 492.4,
+    "cgroup": {
+     "cpu.max": "100000 100000",
+     "cpuset.cpus.effective": "1",
+     "memory.max": "805306368",
+     "memory.peak_mb": 400.0,
+     "nr_throttled_during": 0,
+     "throttled_ms_during": 0.0
+    }
+   },
+   {
+    "label": "isolated cpus=0.75",
+    "host": "fl6g",
+    "torch": "2.15.0+cpu",
+    "cpu_mhz_during": null,
+    "threads": 1,
+    "batch": 32,
+    "n_params": 1663370,
+    "model_bytes_fp32": 6653480,
+    "steps_measured": 233,
+    "wall_s": 25.002,
+    "step_ms_mean": 107.3,
+    "step_ms_median": 104.84,
+    "step_ms_p90": 115.64,
+    "step_ms_max": 167.63,
+    "samples_per_s": 298.2,
+    "epoch_s_est": 50.3,
+    "eval_2000_s": 2.861,
+    "rss_mb_after_import": 221.5,
+    "rss_mb_after_data": 274.7,
+    "peak_rss_mb": 491.9,
+    "cgroup": {
+     "cpu.max": "75000 100000",
+     "cpuset.cpus.effective": "1",
+     "memory.max": "805306368",
+     "memory.peak_mb": 399.5,
+     "nr_throttled_during": 250,
+     "throttled_ms_during": 6244.5
+    }
+   },
+   {
+    "label": "isolated cpus=0.5",
+    "host": "fl6g",
+    "torch": "2.15.0+cpu",
+    "cpu_mhz_during": null,
+    "threads": 1,
+    "batch": 32,
+    "n_params": 1663370,
+    "model_bytes_fp32": 6653480,
+    "steps_measured": 187,
+    "wall_s": 25.018,
+    "step_ms_mean": 133.78,
+    "step_ms_median": 120.85,
+    "step_ms_p90": 169.55,
+    "step_ms_max": 180.8,
+    "samples_per_s": 239.2,
+    "epoch_s_est": 62.7,
+    "eval_2000_s": 3.313,
+    "rss_mb_after_import": 221.7,
+    "rss_mb_after_data": 274.9,
+    "peak_rss_mb": 546.5,
+    "cgroup": {
+     "cpu.max": "50000 100000",
+     "cpuset.cpus.effective": "1",
+     "memory.max": "805306368",
+     "memory.peak_mb": 453.7,
+     "nr_throttled_during": 250,
+     "throttled_ms_during": 12495.0
+    }
+   },
+   {
+    "label": "isolated cpus=0.25",
+    "host": "fl6g",
+    "torch": "2.15.0+cpu",
+    "cpu_mhz_during": null,
+    "threads": 1,
+    "batch": 32,
+    "n_params": 1663370,
+    "model_bytes_fp32": 6653480,
+    "steps_measured": 99,
+    "wall_s": 25.1,
+    "step_ms_mean": 253.53,
+    "step_ms_median": 283.19,
+    "step_ms_p90": 292.84,
+    "step_ms_max": 299.53,
+    "samples_per_s": 126.2,
+    "epoch_s_est": 118.9,
+    "eval_2000_s": 6.691,
+    "rss_mb_after_import": 221.8,
+    "rss_mb_after_data": 275.0,
+    "peak_rss_mb": 494.3,
+    "cgroup": {
+     "cpu.max": "25000 100000",
+     "cpuset.cpus.effective": "1",
+     "memory.max": "805306368",
+     "memory.peak_mb": 401.8,
+     "nr_throttled_during": 251,
+     "throttled_ms_during": 18822.7
+    }
+   }
+  ],
+  "concurrent": [
+   {
+    "label": "concurrent c0 cpus=1.0 cpuset=1",
+    "host": "fl6g",
+    "torch": "2.15.0+cpu",
+    "cpu_mhz_during": null,
+    "threads": 1,
+    "batch": 32,
+    "n_params": 1663370,
+    "model_bytes_fp32": 6653480,
+    "steps_measured": 305,
+    "wall_s": 25.07,
+    "step_ms_mean": 82.19,
+    "step_ms_median": 82.44,
+    "step_ms_p90": 89.35,
+    "step_ms_max": 103.34,
+    "samples_per_s": 389.3,
+    "epoch_s_est": 38.5,
+    "eval_2000_s": 2.769,
+    "rss_mb_after_import": 221.5,
+    "rss_mb_after_data": 274.7,
+    "peak_rss_mb": 492.1,
+    "cgroup": {
+     "cpu.max": "100000 100000",
+     "cpuset.cpus.effective": "1",
+     "memory.max": "805306368",
+     "memory.peak_mb": 400.0,
+     "nr_throttled_during": 84,
+     "throttled_ms_during": 65.4
+    }
+   },
+   {
+    "label": "concurrent c1 cpus=0.75 cpuset=2",
+    "host": "fl6g",
+    "torch": "2.15.0+cpu",
+    "cpu_mhz_during": null,
+    "threads": 1,
+    "batch": 32,
+    "n_params": 1663370,
+    "model_bytes_fp32": 6653480,
+    "steps_measured": 228,
+    "wall_s": 25.079,
+    "step_ms_mean": 109.99,
+    "step_ms_median": 108.63,
+    "step_ms_p90": 131.84,
+    "step_ms_max": 159.71,
+    "samples_per_s": 290.9,
+    "epoch_s_est": 51.6,
+    "eval_2000_s": 3.623,
+    "rss_mb_after_import": 221.6,
+    "rss_mb_after_data": 274.8,
+    "peak_rss_mb": 490.8,
+    "cgroup": {
+     "cpu.max": "75000 100000",
+     "cpuset.cpus.effective": "2",
+     "memory.max": "805306368",
+     "memory.peak_mb": 398.5,
+     "nr_throttled_during": 251,
+     "throttled_ms_during": 6263.8
+    }
+   },
+   {
+    "label": "concurrent c2 cpus=0.5 cpuset=3",
+    "host": "fl6g",
+    "torch": "2.15.0+cpu",
+    "cpu_mhz_during": null,
+    "threads": 1,
+    "batch": 32,
+    "n_params": 1663370,
+    "model_bytes_fp32": 6653480,
+    "steps_measured": 137,
+    "wall_s": 25.179,
+    "step_ms_mean": 183.78,
+    "step_ms_median": 190.78,
+    "step_ms_p90": 201.68,
+    "step_ms_max": 274.93,
+    "samples_per_s": 174.1,
+    "epoch_s_est": 86.2,
+    "eval_2000_s": 5.206,
+    "rss_mb_after_import": 221.5,
+    "rss_mb_after_data": 274.7,
+    "peak_rss_mb": 493.0,
+    "cgroup": {
+     "cpu.max": "50000 100000",
+     "cpuset.cpus.effective": "3",
+     "memory.max": "805306368",
+     "memory.peak_mb": 400.6,
+     "nr_throttled_during": 252,
+     "throttled_ms_during": 12596.9
+    }
+   },
+   {
+    "label": "concurrent c3 cpus=0.25 cpuset=4",
+    "host": "fl6g",
+    "torch": "2.15.0+cpu",
+    "cpu_mhz_during": null,
+    "threads": 1,
+    "batch": 32,
+    "n_params": 1663370,
+    "model_bytes_fp32": 6653480,
+    "steps_measured": 69,
+    "wall_s": 25.011,
+    "step_ms_mean": 362.48,
+    "step_ms_median": 385.37,
+    "step_ms_p90": 402.35,
+    "step_ms_max": 496.94,
+    "samples_per_s": 88.3,
+    "epoch_s_est": 170.0,
+    "eval_2000_s": 10.015,
+    "rss_mb_after_import": 221.6,
+    "rss_mb_after_data": 274.8,
+    "peak_rss_mb": 490.5,
+    "cgroup": {
+     "cpu.max": "25000 100000",
+     "cpuset.cpus.effective": "4",
+     "memory.max": "805306368",
+     "memory.peak_mb": 398.0,
+     "nr_throttled_during": 250,
+     "throttled_ms_during": 18731.8
+    }
+   }
+  ],
+  "concurrent_relative_speed": {
+   "concurrent c0 cpus=1.0 cpuset=1": 1.0,
+   "concurrent c1 cpus=0.75 cpuset=2": 0.747,
+   "concurrent c2 cpus=0.5 cpuset=3": 0.447,
+   "concurrent c3 cpus=0.25 cpuset=4": 0.227
+  },
+  "memory": {
+   "client_peak_rss_mb": 550.4,
+   "server_peak_est_mb": 550.4,
+   "all_peak_est_mb": 2752,
+   "host_available_mb_at_profile": 11379,
+   "headroom_mb": 8627,
+   "fits": true
+  }
+ }
+}

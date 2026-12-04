@@ -34,13 +34,13 @@ docker exec $A tc qdisc del dev eth0 root
 docker exec $A iperf3 -c $BIP -t 5 -f m | grep -E 'sender|receiver'
 
 echo "### tbf: rate 10mbit on A eth0 egress"
-docker exec $A tc qdisc replace dev eth0 root tbf rate 10mbit burst 32kbit latency 400ms
+docker exec $A tc qdisc replace dev eth0 root tbf rate 10mbit burst 32768 latency 400ms
 docker exec $A tc qdisc show dev eth0
 docker exec $A iperf3 -c $BIP -t 10 -f m | grep -E 'sender|receiver'
 
 echo "### netem + tbf combined: delay 50ms -> tbf 5mbit"
 docker exec $A tc qdisc replace dev eth0 root handle 1: netem delay 50ms
-docker exec $A tc qdisc add dev eth0 parent 1:1 handle 10: tbf rate 5mbit burst 32kbit latency 400ms
+docker exec $A tc qdisc add dev eth0 parent 1:1 handle 10: tbf rate 5mbit burst 32768 latency 400ms
 docker exec $A tc qdisc show dev eth0
 docker exec $A ping -q -c 20 -i 0.05 $BIP | tail -1
 docker exec $A iperf3 -c $BIP -t 10 -f m | grep -E 'sender|receiver'

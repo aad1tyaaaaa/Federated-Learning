@@ -13,7 +13,7 @@ class TestLinks(unittest.TestCase):
     def test_netem_plus_tbf(self):
         f = flat(links.link_cmds({"delay_ms": 50, "loss_pct": 1.0, "rate_mbit": 5, "seed": 7}, {"delay_ms": 50}))
         self.assertIn("tc qdisc replace dev eth0 root handle 1: netem limit 10000 delay 50ms loss 1.0% seed 7", f)
-        self.assertIn("tc qdisc replace dev eth0 parent 1:1 handle 10: tbf rate 5mbit burst 4096 latency 400ms", f)
+        self.assertIn("tc qdisc replace dev eth0 parent 1:1 handle 10: tbf rate 5mbit burst 32768 latency 400ms", f)
         self.assertIn("tc qdisc replace dev ifb0 root handle 1: netem limit 10000 delay 50ms", f)
         self.assertIn("tc qdisc del dev ifb0 parent 1:1 handle 10:", f)  # no rate: drop any tbf child
 
@@ -26,8 +26,8 @@ class TestLinks(unittest.TestCase):
         self.assertIn("loss 100.0%", " ".join(flat(links.link_cmds(links.BLACKHOLE, None))))
 
     def test_tbf_burst_scales(self):
-        self.assertEqual(links.tbf_burst_bytes(5), 4096)
-        self.assertEqual(links.tbf_burst_bytes(100), 50000)
+        self.assertEqual(links.tbf_burst_bytes(5), 32768)      # floor
+        self.assertEqual(links.tbf_burst_bytes(100), 312500)   # 25 ms of traffic
 
     def test_jitter(self):
         self.assertIn("delay 20ms 5ms distribution normal", flat(links.link_cmds({"delay_ms": 20, "jitter_ms": 5}, None))[0])

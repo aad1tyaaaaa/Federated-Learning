@@ -24,8 +24,25 @@ DEVS = ("eth0", "ifb0")          # up, down
 
 
 def tbf_burst_bytes(rate_mbit: float) -> int:
-    """tbf needs burst >= rate / HZ; 4 ms of traffic, at least 4 KiB."""
-    return max(4096, int(rate_mbit * 1e6 / 8 * 0.004))
+    """tbf needs burst >= rate / HZ; 25 ms of traffic, at least 32 KiB.
+
+    The bucket must cover one timer tick's worth of traffic. Under a hypervisor the
+    guest's timers are coarser than on bare metal, so a bucket sized for bare-metal HZ
+    underfills and the link settles well below its configured rate. Measured on the
+    Multipass/QEMU target (Phase 6A), configured vs achieved with iperf3:
+
+        burst      2 Mbit   5 Mbit   10 Mbit   50 Mbit
+         4096 B      95 %     94 %      62 %      19 %
+         6250 B      92 %     93 %      90 %      29 %
+        32768 B      94 %     95 %      96 %      95 %
+
+    Low rates were never affected (their rate/HZ is small); the error grows with the
+    rate, which is the signature of the tick bound. 25 ms / 32 KiB keeps every rate we
+    use within the Phase 0 tolerance on both the VM and bare metal. A larger bucket only
+    lets the first burst through sooner; tbf still enforces the long-run rate, and at
+    our transfer sizes (6.65 MB models) 32 KiB is under 0.5 % of a transfer.
+    """
+    return max(32768, int(rate_mbit * 1e6 / 8 * 0.025))
 
 
 def netem_args(spec: dict) -> list[str]:
