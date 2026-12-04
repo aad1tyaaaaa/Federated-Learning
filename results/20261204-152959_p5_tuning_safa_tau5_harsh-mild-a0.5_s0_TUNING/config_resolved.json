@@ -1,0 +1,41 @@
+{
+ "name": "p5_tuning_safa_tau5",
+ "seed": 0,
+ "model": "mcmahan_cnn",
+ "image": "fl6g-torch:p1",
+ "label": "TUNING",
+ "scenario": {
+  "network": "harsh",
+  "system": "mild",
+  "alpha": 0.5
+ },
+ "data": {
+  "val_size": 5000,
+  "split_seed": 0
+ },
+ "server": {
+  "memory": "1g",
+  "threads": 2,
+  "eval_set": "val",
+  "eval_min_interval_s": 10,
+  "max_wall_s": 600,
+  "time_budget_s": 600,
+  "target_accuracy": 0.7,
+  "port": 7000
+ },
+ "strategy": {
+  "name": "safa",
+  "rounds": 100000,
+  "fraction": 0.5,
+  "lag_tolerance": 5,
+  "t_lim_s": "auto",
+  "client": {
+   "lr": 0.05,
+   "batch_size": 32,
+   "local_steps": 25
+  }
+ },
+ "client_defaults": {
+  "memory": "768m"
+ }
+}

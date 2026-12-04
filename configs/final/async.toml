@@ -1,0 +1,35 @@
+# Final experiment base (async arms); see docs/EXPERIMENT_PLAN.md. Cells set scenario, K, budget.
+name = "final"
+seed = 0
+model = "mcmahan_cnn"
+image = "fl6g-torch:p1"
+# no label: calibrated runs on the target host (the only runs that go into the report)
+
+[scenario]
+network = "stable"
+system = "mild"
+alpha = 0.5
+
+[data]
+val_size = 5000           # same training data as the tuning runs (5,000 held out)
+split_seed = 0
+
+[server]
+memory = "1g"
+threads = 2
+eval_set = "test"
+eval_min_interval_s = 10
+budget_rounds = 30        # host-agnostic budget (emu/runlength.budget); blocks override
+target_accuracy = 0.70
+port = 7000
+
+[strategy]
+name = "fedbuff"
+
+[strategy.client]
+lr = 0.05
+batch_size = 32
+local_steps = 25
+
+[client_defaults]
+memory = "768m"

@@ -1,0 +1,307 @@
+{
+ "run_id": "20261204-130256_p5_check2_safa_harsh-mild-a0.5_s0_CHECK",
+ "strategy": {
+  "name": "safa",
+  "params": {
+   "name": "safa",
+   "rounds": 100000,
+   "fraction": 0.5,
+   "lag_tolerance": 5,
+   "t_lim_s": 25.1,
+   "client": {
+    "lr": 0.05,
+    "batch_size": 32,
+    "local_steps": 25
+   }
+  },
+  "stats": {
+   "rounds": 9,
+   "quota": 2,
+   "SR": 0.6667,
+   "EUR": 0.4167,
+   "VV": 0.1667,
+   "synced": 24,
+   "classes": {
+    "up_to_date": 17,
+    "tolerable": 18,
+    "deprecated": 1,
+    "idle": 4
+   },
+   "close": {
+    "quota": 4,
+    "t_lim": 5
+   },
+   "rejoin_continue": 1,
+   "rejoin_sync": 2
+  }
+ },
+ "stop_reason": "time_budget",
+ "versions": 9,
+ "t_end_s": 211.004,
+ "t_start_unix": 1796369665.4481704,
+ "eval_set": "val",
+ "counters": {
+  "joins": 7,
+  "dispatched": 24,
+  "accepted": 18,
+  "commits": 9,
+  "eval_skipped": 1,
+  "leaves": 5,
+  "cancelled": 3,
+  "rejoins": 3,
+  "rejected_stale": 1
+ },
+ "bytes_sent": 153059151,
+ "bytes_recv": 126445041,
+ "model_bytes": 6653480,
+ "traffic": {
+  "bytes_down": 153059151,
+  "bytes_up": 126445041,
+  "extra_down": 0,
+  "extra_up": 0,
+  "per_client": {
+   "0": {
+    "down": 53236957,
+    "up": 46583549,
+    "extra_down": 0,
+    "extra_up": 0
+   },
+   "1": {
+    "down": 53236170,
+    "up": 46582811,
+    "extra_down": 0,
+    "extra_up": 0
+   },
+   "2": {
+    "up": 19966396,
+    "down": 26619635,
+    "extra_down": 0,
+    "extra_up": 0
+   },
+   "3": {
+    "up": 13312285,
+    "down": 19966389,
+    "extra_down": 0,
+    "extra_up": 0
+   }
+  }
+ },
+ "metrics": {
+  "time_budget_s": 210.0,
+  "acc_time_area": 0.42236064352380953,
+  "final_accuracy": 0.4806,
+  "time_to_target": {
+   "target": 0.7,
+   "t_s": null,
+   "censored": true
+  },
+  "mb_to_target": {
+   "target": 0.7,
+   "mb": null,
+   "censored": true
+  },
+  "accepted_by_client": {
+   "0": 7,
+   "1": 7,
+   "2": 3,
+   "3": 1
+  },
+  "rejected_by_reason": {
+   "stale": 1
+  },
+  "staleness": {
+   "n": 18,
+   "mean": 0.611,
+   "p50": 0,
+   "p95": 2,
+   "max": 2,
+   "per_client": {
+    "0": {
+     "n": 7,
+     "mean": 0.286,
+     "p50": 0,
+     "p95": 1,
+     "max": 1
+    },
+    "1": {
+     "n": 7,
+     "mean": 0.286,
+     "p50": 0,
+     "p95": 1,
+     "max": 1
+    },
+    "2": {
+     "n": 3,
+     "mean": 1.667,
+     "p50": 2,
+     "p95": 2,
+     "max": 2
+    },
+    "3": {
+     "n": 1,
+     "mean": 2.0,
+     "p50": 2,
+     "p95": 2,
+     "max": 2
+    }
+   }
+  },
+  "achieved_slowdown": {
+   "0": {
+    "step_ms": 72.76,
+    "achieved": 1.0,
+    "target": 1.0,
+    "n_tasks": 7
+   },
+   "1": {
+    "step_ms": 72.73,
+    "achieved": 1.0,
+    "target": 1.0,
+    "n_tasks": 7
+   },
+   "2": {
+    "step_ms": 313.48,
+    "achieved": 4.309,
+    "target": 2.0,
+    "n_tasks": 3
+   },
+   "3": {
+    "step_ms": 1073.52,
+    "achieved": 14.758,
+    "target": 4.0,
+    "n_tasks": 1
+   }
+  }
+ },
+ "final_accuracy": 0.4806,
+ "final_version_evaluated": 9,
+ "best_accuracy": 0.4826,
+ "timing": {
+  "clock": "unix time on the shared host clock (see fl/server.py)",
+  "clients": {
+   "0": {
+    "download_s": {
+     "median": 3.425,
+     "total": 42.26
+    },
+    "queue_s": {
+     "median": 0.004,
+     "total": 0.03
+    },
+    "compute_s": {
+     "median": 1.819,
+     "total": 15.2
+    },
+    "upload_s": {
+     "median": 9.564,
+     "total": 60.04
+    },
+    "turnaround_s": {
+     "median": 17.537,
+     "total": 117.54
+    },
+    "idle_wait_s": {
+     "median": 11.184,
+     "total": 75.15
+    },
+    "n_tasks": 7
+   },
+   "1": {
+    "download_s": {
+     "median": 3.706,
+     "total": 37.44
+    },
+    "queue_s": {
+     "median": 0.004,
+     "total": 0.03
+    },
+    "compute_s": {
+     "median": 1.818,
+     "total": 15.06
+    },
+    "upload_s": {
+     "median": 3.255,
+     "total": 45.94
+    },
+    "turnaround_s": {
+     "median": 8.799,
+     "total": 98.48
+    },
+    "idle_wait_s": {
+     "median": 12.114,
+     "total": 66.24
+    },
+    "n_tasks": 7
+   },
+   "2": {
+    "download_s": {
+     "median": 13.349,
+     "total": 59.62
+    },
+    "queue_s": {
+     "median": 0.004,
+     "total": 0.01
+    },
+    "compute_s": {
+     "median": 7.837,
+     "total": 29.81
+    },
+    "upload_s": {
+     "median": 13.103,
+     "total": 41.23
+    },
+    "turnaround_s": {
+     "median": 37.23,
+     "total": 130.67
+    },
+    "idle_wait_s": {
+     "median": 16.028,
+     "total": 33.29
+    },
+    "n_tasks": 3
+   },
+   "3": {
+    "download_s": {
+     "median": 10.458,
+     "total": 10.46
+    },
+    "queue_s": {
+     "median": 0.004,
+     "total": 0.0
+    },
+    "compute_s": {
+     "median": 26.838,
+     "total": 26.84
+    },
+    "upload_s": {
+     "median": 17.053,
+     "total": 17.05
+    },
+    "turnaround_s": {
+     "median": 54.355,
+     "total": 54.35
+    },
+    "idle_wait_s": {
+     "median": 0.07,
+     "total": 0.07
+    },
+    "n_tasks": 1
+   }
+  },
+  "aggregation_s": {
+   "median": 0.0564,
+   "total": 0.528
+  },
+  "round_s": {
+   "median": 25.156,
+   "min": 6.769,
+   "max": 25.166
+  }
+ },
+ "server_cgroup": {
+  "memory_peak_mb": 530.4,
+  "cpu_usage_s": 88.07,
+  "nr_throttled": 0,
+  "throttled_s": 0.0
+ }
+}

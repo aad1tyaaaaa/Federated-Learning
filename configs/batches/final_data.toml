@@ -1,0 +1,174 @@
+# FINAL data-heterogeneity block (target host; calibrated, eval on test; docs/EXPERIMENT_PLAN.md).
+# stable / homogeneous, alpha {100, 0.5, 0.1}, K = 100; fedavg, fedprox (mu frozen at K = 100 on
+# the target), scaffold, fednova; seeds 0-2 (paired). Budget: 40 healthy rounds of
+# homogeneous/stable/K=100 on the host (emu/runlength.budget).
+name = "final_data"
+order_seed = 601
+
+[[cells]]
+id = "fedavg_a100"
+config = "configs/final/sync.toml"
+seeds = [0, 1, 2]
+group = "alpha100"
+[cells.set]
+"server.budget_rounds" = 40
+"server.budget_ref" = {system = "homogeneous", network = "stable", local_steps = 100}
+"scenario.network" = "stable"
+"scenario.system" = "homogeneous"
+"strategy.client.local_steps" = 100
+"scenario.alpha" = 100.0
+
+[[cells]]
+id = "fedprox_a100"
+config = "configs/final/sync.toml"
+seeds = [0, 1, 2]
+group = "alpha100"
+[cells.set]
+"server.budget_rounds" = 40
+"server.budget_ref" = {system = "homogeneous", network = "stable", local_steps = 100}
+"scenario.network" = "stable"
+"scenario.system" = "homogeneous"
+"strategy.client.local_steps" = 100
+"scenario.alpha" = 100.0
+"strategy.name" = "fedprox"
+"strategy.mu" = "@frozen:fedprox.mu"
+
+[[cells]]
+id = "scaffold_a100"
+config = "configs/final/sync.toml"
+seeds = [0, 1, 2]
+group = "alpha100"
+[cells.set]
+"server.budget_rounds" = 40
+"server.budget_ref" = {system = "homogeneous", network = "stable", local_steps = 100}
+"scenario.network" = "stable"
+"scenario.system" = "homogeneous"
+"strategy.client.local_steps" = 100
+"scenario.alpha" = 100.0
+"strategy.name" = "scaffold"
+
+[[cells]]
+id = "fednova_a100"
+config = "configs/final/sync.toml"
+seeds = [0, 1, 2]
+group = "alpha100"
+[cells.set]
+"server.budget_rounds" = 40
+"server.budget_ref" = {system = "homogeneous", network = "stable", local_steps = 100}
+"scenario.network" = "stable"
+"scenario.system" = "homogeneous"
+"strategy.client.local_steps" = 100
+"scenario.alpha" = 100.0
+"strategy.name" = "fednova"
+
+[[cells]]
+id = "fedavg_a0.5"
+config = "configs/final/sync.toml"
+seeds = [0, 1, 2]
+group = "alpha0.5"
+[cells.set]
+"server.budget_rounds" = 40
+"server.budget_ref" = {system = "homogeneous", network = "stable", local_steps = 100}
+"scenario.network" = "stable"
+"scenario.system" = "homogeneous"
+"strategy.client.local_steps" = 100
+"scenario.alpha" = 0.5
+
+[[cells]]
+id = "fedprox_a0.5"
+config = "configs/final/sync.toml"
+seeds = [0, 1, 2]
+group = "alpha0.5"
+[cells.set]
+"server.budget_rounds" = 40
+"server.budget_ref" = {system = "homogeneous", network = "stable", local_steps = 100}
+"scenario.network" = "stable"
+"scenario.system" = "homogeneous"
+"strategy.client.local_steps" = 100
+"scenario.alpha" = 0.5
+"strategy.name" = "fedprox"
+"strategy.mu" = "@frozen:fedprox.mu"
+
+[[cells]]
+id = "scaffold_a0.5"
+config = "configs/final/sync.toml"
+seeds = [0, 1, 2]
+group = "alpha0.5"
+[cells.set]
+"server.budget_rounds" = 40
+"server.budget_ref" = {system = "homogeneous", network = "stable", local_steps = 100}
+"scenario.network" = "stable"
+"scenario.system" = "homogeneous"
+"strategy.client.local_steps" = 100
+"scenario.alpha" = 0.5
+"strategy.name" = "scaffold"
+
+[[cells]]
+id = "fednova_a0.5"
+config = "configs/final/sync.toml"
+seeds = [0, 1, 2]
+group = "alpha0.5"
+[cells.set]
+"server.budget_rounds" = 40
+"server.budget_ref" = {system = "homogeneous", network = "stable", local_steps = 100}
+"scenario.network" = "stable"
+"scenario.system" = "homogeneous"
+"strategy.client.local_steps" = 100
+"scenario.alpha" = 0.5
+"strategy.name" = "fednova"
+
+[[cells]]
+id = "fedavg_a0.1"
+config = "configs/final/sync.toml"
+seeds = [0, 1, 2]
+group = "alpha0.1"
+[cells.set]
+"server.budget_rounds" = 40
+"server.budget_ref" = {system = "homogeneous", network = "stable", local_steps = 100}
+"scenario.network" = "stable"
+"scenario.system" = "homogeneous"
+"strategy.client.local_steps" = 100
+"scenario.alpha" = 0.1
+
+[[cells]]
+id = "fedprox_a0.1"
+config = "configs/final/sync.toml"
+seeds = [0, 1, 2]
+group = "alpha0.1"
+[cells.set]
+"server.budget_rounds" = 40
+"server.budget_ref" = {system = "homogeneous", network = "stable", local_steps = 100}
+"scenario.network" = "stable"
+"scenario.system" = "homogeneous"
+"strategy.client.local_steps" = 100
+"scenario.alpha" = 0.1
+"strategy.name" = "fedprox"
+"strategy.mu" = "@frozen:fedprox.mu"
+
+[[cells]]
+id = "scaffold_a0.1"
+config = "configs/final/sync.toml"
+seeds = [0, 1, 2]
+group = "alpha0.1"
+[cells.set]
+"server.budget_rounds" = 40
+"server.budget_ref" = {system = "homogeneous", network = "stable", local_steps = 100}
+"scenario.network" = "stable"
+"scenario.system" = "homogeneous"
+"strategy.client.local_steps" = 100
+"scenario.alpha" = 0.1
+"strategy.name" = "scaffold"
+
+[[cells]]
+id = "fednova_a0.1"
+config = "configs/final/sync.toml"
+seeds = [0, 1, 2]
+group = "alpha0.1"
+[cells.set]
+"server.budget_rounds" = 40
+"server.budget_ref" = {system = "homogeneous", network = "stable", local_steps = 100}
+"scenario.network" = "stable"
+"scenario.system" = "homogeneous"
+"strategy.client.local_steps" = 100
+"scenario.alpha" = 0.1
+"strategy.name" = "fednova"

@@ -1,0 +1,91 @@
+# TARGET-HOST TUNING 2/3 (eval on val): FedAsync a in {0.6, 0.9} (poly p 0.5, rho 0.005), FedBuff
+# eta_g in {1.0, 0.5} (K_buf 2), stable/severe/alpha 0.5, K = 25 (Phase 4 rule), FedAvg reference.
+#   then: python3 -m emu.freeze results/batches/final_tuning_async
+name = "final_tuning_async"
+order_seed = 612
+
+[[cells]]
+id = "fedasync_a0.6"
+config = "configs/final/async.toml"
+seeds = [0]
+group = "tuning"
+[cells.set]
+"label" = "TUNING"
+"server.eval_set" = "val"
+"server.budget_rounds" = 30
+"server.budget_ref" = {system = "mild", network = "stable", local_steps = 25}
+"scenario.network" = "stable"
+"scenario.system" = "severe"
+"scenario.alpha" = 0.5
+"strategy.name" = "fedasync"
+"strategy.alpha" = 0.6
+"strategy.staleness_fn" = "polynomial"
+"strategy.p" = 0.5
+"strategy.rho" = 0.005
+
+[[cells]]
+id = "fedasync_a0.9"
+config = "configs/final/async.toml"
+seeds = [0]
+group = "tuning"
+[cells.set]
+"label" = "TUNING"
+"server.eval_set" = "val"
+"server.budget_rounds" = 30
+"server.budget_ref" = {system = "mild", network = "stable", local_steps = 25}
+"scenario.network" = "stable"
+"scenario.system" = "severe"
+"scenario.alpha" = 0.5
+"strategy.name" = "fedasync"
+"strategy.alpha" = 0.9
+"strategy.staleness_fn" = "polynomial"
+"strategy.p" = 0.5
+"strategy.rho" = 0.005
+
+[[cells]]
+id = "fedbuff_eta1.0"
+config = "configs/final/async.toml"
+seeds = [0]
+group = "tuning"
+[cells.set]
+"label" = "TUNING"
+"server.eval_set" = "val"
+"server.budget_rounds" = 30
+"server.budget_ref" = {system = "mild", network = "stable", local_steps = 25}
+"scenario.network" = "stable"
+"scenario.system" = "severe"
+"scenario.alpha" = 0.5
+"strategy.name" = "fedbuff"
+"strategy.buffer_size" = 2
+"strategy.server_lr" = 1.0
+
+[[cells]]
+id = "fedbuff_eta0.5"
+config = "configs/final/async.toml"
+seeds = [0]
+group = "tuning"
+[cells.set]
+"label" = "TUNING"
+"server.eval_set" = "val"
+"server.budget_rounds" = 30
+"server.budget_ref" = {system = "mild", network = "stable", local_steps = 25}
+"scenario.network" = "stable"
+"scenario.system" = "severe"
+"scenario.alpha" = 0.5
+"strategy.name" = "fedbuff"
+"strategy.buffer_size" = 2
+"strategy.server_lr" = 0.5
+
+[[cells]]
+id = "fedavg_ref"
+config = "configs/final/sync.toml"
+seeds = [0]
+group = "tuning"
+[cells.set]
+"label" = "TUNING"
+"server.eval_set" = "val"
+"server.budget_rounds" = 30
+"server.budget_ref" = {system = "mild", network = "stable", local_steps = 25}
+"scenario.network" = "stable"
+"scenario.system" = "severe"
+"scenario.alpha" = 0.5

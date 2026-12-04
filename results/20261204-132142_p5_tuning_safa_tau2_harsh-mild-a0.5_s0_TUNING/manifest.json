@@ -1,0 +1,488 @@
+{
+ "run_id": "20261204-132142_p5_tuning_safa_tau2_harsh-mild-a0.5_s0_TUNING",
+ "label": "TUNING",
+ "seed": 0,
+ "data_seed": 0,
+ "scenario": {
+  "network": "harsh",
+  "system": "mild",
+  "alpha": 0.5
+ },
+ "warnings": [
+  "server and tc sidecars share a physical core (SMT sibling or same CPU) with client(s) [0, 1, 2, 3]: those clients can run slower than calibrated; needs > 4 usable physical cores to avoid",
+  "CPU power profile power-saver/epp power: not a fixed-frequency setup (see docs/TARGET_HOST.md); results are only comparable to runs with the same profile"
+ ],
+ "git": {
+  "commit": "f46acfc26dad4d5e90cf61568dba1e3f4536af6d",
+  "dirty": true,
+  "dirty_files": [
+   "M emu/freeze.py",
+   " M tests/test_batch.py",
+   "?? configs/batches/final_combined.toml",
+   "?? configs/batches/final_data.toml",
+   "?? configs/batches/final_dynamicity.toml",
+   "?? configs/batches/final_system.toml",
+   "?? configs/batches/final_tuning_async.toml",
+   "?? configs/batches/final_tuning_data.toml",
+   "?? configs/batches/final_tuning_dyn.toml",
+   "?? configs/batches/p5_check.toml",
+   "?? configs/batches/p5_check2.toml",
+   "?? configs/batches/p5_dev_compare.toml",
+   "?? configs/batches/p5_tuning.toml",
+   "?? configs/final/",
+   "?? configs/p5/",
+   "?? docs/EXPERIMENT_PLAN.md"
+  ]
+ },
+ "placement": {
+  "n_clients": 4,
+  "clients_cpuset": [
+   "0",
+   "1",
+   "2",
+   "3"
+  ],
+  "server_cpuset": "4,5,6,7",
+  "bench_cpuset": "0",
+  "clients_sharing_server_core": [
+   0,
+   1,
+   2,
+   3
+  ],
+  "warnings": [
+   "server and tc sidecars share a physical core (SMT sibling or same CPU) with client(s) [0, 1, 2, 3]: those clients can run slower than calibrated; needs > 4 usable physical cores to avoid"
+  ]
+ },
+ "cpufreq": {
+  "driver": "intel_pstate",
+  "governor": "powersave",
+  "epp": "power",
+  "no_turbo": "1",
+  "boost": null,
+  "min_perf_pct": "20",
+  "power_profile": "power-saver",
+  "platform_profile": null,
+  "on_ac": true
+ },
+ "image": {
+  "name": "fl6g-torch:p1",
+  "id": "sha256:2dd20736d957b8b61b8beaebe91a39bf9aa881b82d75ade061cd248a1b8d8dcf"
+ },
+ "calibration": {
+  "fingerprint": "1394ca20b6ab",
+  "found": true,
+  "created": "2026-12-03T18:23:30",
+  "file": "calibration/1394ca20b6ab.json",
+  "t_ref_ms": 89.47,
+  "preset": "mild",
+  "tolerance": 0.05,
+  "quotas": [
+   0.99,
+   1.0,
+   0.5,
+   0.25
+  ],
+  "step_ms": [
+   78.85,
+   79.09,
+   158.56,
+   327.11
+  ],
+  "achieved": [
+   0.998,
+   1.002,
+   2.008,
+   4.142
+  ],
+  "error_pct": [
+   -0.2,
+   0.2,
+   0.4,
+   3.6
+  ]
+ },
+ "data": {
+  "alpha": 0.5,
+  "data_seed": 0,
+  "val_size": 5000,
+  "split_seed": 0,
+  "shards": "data/shards/fmnist_K4_a0.5_d0_val5000s0",
+  "val": {
+   "path": "splits/fmnist_val5000_s0.npz",
+   "n": 5000,
+   "split_seed": 0,
+   "label_counts": [
+    500,
+    500,
+    500,
+    500,
+    500,
+    500,
+    500,
+    500,
+    500,
+    500
+   ],
+   "indices_sha256": "5be0cf30527254f0"
+  }
+ },
+ "predicted_round": {
+  "clients": [
+   {
+    "download_s": 0.601,
+    "compute_s": 1.971,
+    "upload_s": 0.601,
+    "total_s": 3.273
+   },
+   {
+    "download_s": 1.201,
+    "compute_s": 1.977,
+    "upload_s": 1.201,
+    "total_s": 4.48
+   },
+   {
+    "download_s": 2.95,
+    "compute_s": 3.964,
+    "upload_s": 2.95,
+    "total_s": 9.964
+   },
+   {
+    "download_s": 5.9,
+    "compute_s": 8.178,
+    "upload_s": 5.9,
+    "total_s": 20.078
+   }
+  ],
+  "round_s": 20.128,
+  "overhead_s": 0.1,
+  "run_40_rounds_min": 13.4
+ },
+ "eval_set": "val",
+ "round_timeout_s": null,
+ "t_lim_s": 25.1,
+ "server": {
+  "container": "fl6g-132142-server",
+  "cpuset": "4,5,6,7",
+  "cgroup": {
+   "cpu.max": "max 100000",
+   "memory.max": "1073741824",
+   "cpuset.cpus.effective": "4-7"
+  }
+ },
+ "clients": [
+  {
+   "cid": 0,
+   "container": "fl6g-132142-c0",
+   "cpuset": "0",
+   "cpus": 0.99,
+   "cpus_source": "calibration:mild",
+   "slowdown": 1.0,
+   "step_ms_calibrated": 78.85,
+   "calib_error_pct": -0.2,
+   "memory": "768m",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 100
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 100
+   },
+   "link": "up[5ms 100Mbit] down[5ms 100Mbit]",
+   "qdisc_readback": {
+    "eth0": {
+     "delay_ms": 5.0,
+     "jitter_ms": 0.0,
+     "loss_pct": 0,
+     "rate_mbit": 100.0
+    },
+    "ifb0": {
+     "delay_ms": 5.0,
+     "jitter_ms": 0.0,
+     "loss_pct": 0,
+     "rate_mbit": 100.0
+    }
+   },
+   "ping": {
+    "sent": 20,
+    "received": 20,
+    "loss_pct": 0.0,
+    "rtt_min_ms": 10.141,
+    "rtt_avg_ms": 10.215,
+    "rtt_max_ms": 10.283,
+    "rtt_mdev_ms": 0.041
+   },
+   "rtt_expected_ms": 10.0,
+   "udp_up_mbps": 96.98,
+   "tcp_up_mbps": 94.71,
+   "udp_down_mbps": 97.31,
+   "tcp_down_mbps": 94.69,
+   "cgroup": {
+    "cpu.max": "99000 100000",
+    "memory.max": "805306368",
+    "memory.swap.max": "0",
+    "cpuset.cpus.effective": "0"
+   }
+  },
+  {
+   "cid": 1,
+   "container": "fl6g-132142-c1",
+   "cpuset": "1",
+   "cpus": 1.0,
+   "cpus_source": "calibration:mild",
+   "slowdown": 1.0,
+   "step_ms_calibrated": 79.09,
+   "calib_error_pct": 0.2,
+   "memory": "768m",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 50
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 50
+   },
+   "link": "up[10ms 50Mbit] down[10ms 50Mbit]",
+   "qdisc_readback": {
+    "eth0": {
+     "delay_ms": 10.0,
+     "jitter_ms": 0.0,
+     "loss_pct": 0,
+     "rate_mbit": 50.0
+    },
+    "ifb0": {
+     "delay_ms": 10.0,
+     "jitter_ms": 0.0,
+     "loss_pct": 0,
+     "rate_mbit": 50.0
+    }
+   },
+   "ping": {
+    "sent": 20,
+    "received": 20,
+    "loss_pct": 0.0,
+    "rtt_min_ms": 20.13,
+    "rtt_avg_ms": 20.209,
+    "rtt_max_ms": 20.301,
+    "rtt_mdev_ms": 0.047
+   },
+   "rtt_expected_ms": 20.0,
+   "udp_up_mbps": 48.35,
+   "tcp_up_mbps": 46.82,
+   "udp_down_mbps": 48.65,
+   "tcp_down_mbps": 46.82,
+   "cgroup": {
+    "cpu.max": "100000 100000",
+    "memory.max": "805306368",
+    "memory.swap.max": "0",
+    "cpuset.cpus.effective": "1"
+   }
+  },
+  {
+   "cid": 2,
+   "container": "fl6g-132142-c2",
+   "cpuset": "2",
+   "cpus": 0.5,
+   "cpus_source": "calibration:mild",
+   "slowdown": 2.0,
+   "step_ms_calibrated": 158.56,
+   "calib_error_pct": 0.4,
+   "memory": "768m",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 20
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 20
+   },
+   "link": "up[20ms 20Mbit] down[20ms 20Mbit]",
+   "qdisc_readback": {
+    "eth0": {
+     "delay_ms": 20.0,
+     "jitter_ms": 0.0,
+     "loss_pct": 0,
+     "rate_mbit": 20.0
+    },
+    "ifb0": {
+     "delay_ms": 20.0,
+     "jitter_ms": 0.0,
+     "loss_pct": 0,
+     "rate_mbit": 20.0
+    }
+   },
+   "ping": {
+    "sent": 20,
+    "received": 20,
+    "loss_pct": 0.0,
+    "rtt_min_ms": 40.184,
+    "rtt_avg_ms": 40.25,
+    "rtt_max_ms": 40.388,
+    "rtt_mdev_ms": 0.045
+   },
+   "rtt_expected_ms": 40.0,
+   "udp_up_mbps": 19.23,
+   "tcp_up_mbps": 18.27,
+   "udp_down_mbps": 19.46,
+   "tcp_down_mbps": 18.52,
+   "cgroup": {
+    "cpu.max": "50000 100000",
+    "memory.max": "805306368",
+    "memory.swap.max": "0",
+    "cpuset.cpus.effective": "2"
+   }
+  },
+  {
+   "cid": 3,
+   "container": "fl6g-132142-c3",
+   "cpuset": "3",
+   "cpus": 0.25,
+   "cpus_source": "calibration:mild",
+   "slowdown": 4.0,
+   "step_ms_calibrated": 327.11,
+   "calib_error_pct": 3.6,
+   "memory": "768m",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 10
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 10
+   },
+   "link": "up[40ms 10Mbit] down[40ms 10Mbit]",
+   "qdisc_readback": {
+    "eth0": {
+     "delay_ms": 40.0,
+     "jitter_ms": 0.0,
+     "loss_pct": 0,
+     "rate_mbit": 10.0
+    },
+    "ifb0": {
+     "delay_ms": 40.0,
+     "jitter_ms": 0.0,
+     "loss_pct": 0,
+     "rate_mbit": 10.0
+    }
+   },
+   "ping": {
+    "sent": 20,
+    "received": 20,
+    "loss_pct": 0.0,
+    "rtt_min_ms": 80.155,
+    "rtt_avg_ms": 80.231,
+    "rtt_max_ms": 80.299,
+    "rtt_mdev_ms": 0.037
+   },
+   "rtt_expected_ms": 80.0,
+   "udp_up_mbps": 9.5,
+   "tcp_up_mbps": 8.79,
+   "udp_down_mbps": 9.73,
+   "tcp_down_mbps": 8.74,
+   "cgroup": {
+    "cpu.max": "25000 100000",
+    "memory.max": "805306368",
+    "memory.swap.max": "0",
+    "cpuset.cpus.effective": "3"
+   }
+  }
+ ],
+ "verification_failures": [],
+ "timeline": {
+  "sha256": "a4094e5c69ccd06e",
+  "n_events": 51,
+  "seed": 0,
+  "tolerance_s": {
+   "default": 1.0,
+   "start": 2.0
+  },
+  "result": {
+   "planned": 51,
+   "applied": 51,
+   "skipped": 0,
+   "failed": [],
+   "deferred": [
+    36
+   ],
+   "lag_s": {
+    "median": 0.3413,
+    "max": 0.464
+   },
+   "tolerance_s": {
+    "default": 1.0,
+    "start": 2.0
+   },
+   "late": [],
+   "readback_mismatch": []
+  }
+ },
+ "start_signal_unix": 1796370791.9493554,
+ "server_exit_code": 0,
+ "host_interference": {
+  "interval_s": 5.0,
+  "n_samples": 119,
+  "other_cpu_cores_mean": 0.47,
+  "other_cpu_cores_max": 0.937,
+  "top": [
+   {
+    "comm": "claude-desktop",
+    "cores_mean": 0.233
+   },
+   {
+    "comm": "cinnamon",
+    "cores_mean": 0.092
+   },
+   {
+    "comm": "Xorg",
+    "cores_mean": 0.076
+   },
+   {
+    "comm": "claude",
+    "cores_mean": 0.022
+   },
+   {
+    "comm": "mintreport-tray",
+    "cores_mean": 0.017
+   }
+  ]
+ },
+ "exit": {
+  "fl6g-132142-server": [
+   "exited",
+   "0",
+   "false",
+   "0"
+  ],
+  "fl6g-132142-c0": [
+   "exited",
+   "0",
+   "false",
+   "0"
+  ],
+  "fl6g-132142-c1": [
+   "exited",
+   "0",
+   "false",
+   "0"
+  ],
+  "fl6g-132142-c2": [
+   "exited",
+   "0",
+   "false",
+   "0"
+  ],
+  "fl6g-132142-c3": [
+   "running",
+   "0",
+   "false",
+   "0"
+  ]
+ },
+ "client_memory_peak_mb": {
+  "c0": 316.5,
+  "c1": 318.8,
+  "c2": 318.9
+ },
+ "finished_unix": 1796371400.8567247
+}

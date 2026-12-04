@@ -1,0 +1,43 @@
+# Phase 5 base for ADD (fl/strategies/add.py): theta_T = theta_rel x the fastest predicted
+# healthy task time, epsilon = 0.1 x that; prior T_i from the calibration; median of last 3.
+name = "p5"
+seed = 0
+model = "mcmahan_cnn"
+image = "fl6g-torch:p1"
+label = "TUNING"
+
+[scenario]
+network = "harsh"
+system = "mild"
+alpha = 0.5
+
+[data]
+val_size = 5000
+split_seed = 0
+
+[server]
+memory = "1g"
+threads = 2
+eval_set = "val"
+eval_min_interval_s = 10  # same eval cadence rule for every arm (Phase 4)
+max_wall_s = 600
+time_budget_s = 600
+target_accuracy = 0.70
+port = 7000
+
+[strategy]
+name = "add"
+rounds = 100000
+theta_t_s = "auto"
+epsilon_s = "auto"
+theta_rel = 0.4
+eps_rel = 0.1
+history = 3
+
+[strategy.client]
+lr = 0.05
+batch_size = 32
+local_steps = 25
+
+[client_defaults]
+memory = "768m"

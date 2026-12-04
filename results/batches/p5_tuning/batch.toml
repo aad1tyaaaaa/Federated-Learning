@@ -1,0 +1,107 @@
+# Phase 5 (5e) TUNING (eval on val): harsh links / mild system / alpha 0.5, K = 25, 600 s, seed 0.
+# SAFA lag tolerance tau in {2, 3, 5} (paper Fig. 3 range; 5 suggested), C = 0.5 fixed.
+# ADD theta_rel in {0.4, 1.5} x eps_rel in {0.1, 0.5, 1.0} (theta_T, epsilon = the factor x the
+# fastest predicted healthy task). The CHECK runs (p5_check, p5_check2) showed that epsilon, the
+# margin over the predicted completion time, decides whether the slowest selected client makes
+# the deadline at all under harsh-link jitter, so it is tuned jointly with theta (6 cells;
+# theta_rel 3.0 dropped: at ~10 s it selects every client but the outlier, like theta 1.5).
+# FedAvg (3x timeout) reference for context.
+#   sg docker -c 'python3 -m emu.batch configs/batches/p5_tuning.toml --accept-warnings'
+#   python3 -m emu.freeze results/batches/p5_tuning
+name = "p5_tuning"
+order_seed = 51
+
+[[cells]]
+id = "safa_tau2"
+config = "configs/p5/safa.toml"
+seeds = [0]
+group = "harsh"
+[cells.set]
+"label" = "TUNING"
+"strategy.lag_tolerance" = 2
+
+[[cells]]
+id = "safa_tau3"
+config = "configs/p5/safa.toml"
+seeds = [0]
+group = "harsh"
+[cells.set]
+"label" = "TUNING"
+"strategy.lag_tolerance" = 3
+
+[[cells]]
+id = "safa_tau5"
+config = "configs/p5/safa.toml"
+seeds = [0]
+group = "harsh"
+[cells.set]
+"label" = "TUNING"
+"strategy.lag_tolerance" = 5
+
+[[cells]]
+id = "add_th0.4_eps0.1"
+config = "configs/p5/add.toml"
+seeds = [0]
+group = "harsh"
+[cells.set]
+"label" = "TUNING"
+"strategy.theta_rel" = 0.4
+"strategy.eps_rel" = 0.1
+
+[[cells]]
+id = "add_th0.4_eps0.5"
+config = "configs/p5/add.toml"
+seeds = [0]
+group = "harsh"
+[cells.set]
+"label" = "TUNING"
+"strategy.theta_rel" = 0.4
+"strategy.eps_rel" = 0.5
+
+[[cells]]
+id = "add_th0.4_eps1.0"
+config = "configs/p5/add.toml"
+seeds = [0]
+group = "harsh"
+[cells.set]
+"label" = "TUNING"
+"strategy.theta_rel" = 0.4
+"strategy.eps_rel" = 1.0
+
+[[cells]]
+id = "add_th1.5_eps0.1"
+config = "configs/p5/add.toml"
+seeds = [0]
+group = "harsh"
+[cells.set]
+"label" = "TUNING"
+"strategy.theta_rel" = 1.5
+"strategy.eps_rel" = 0.1
+
+[[cells]]
+id = "add_th1.5_eps0.5"
+config = "configs/p5/add.toml"
+seeds = [0]
+group = "harsh"
+[cells.set]
+"label" = "TUNING"
+"strategy.theta_rel" = 1.5
+"strategy.eps_rel" = 0.5
+
+[[cells]]
+id = "add_th1.5_eps1.0"
+config = "configs/p5/add.toml"
+seeds = [0]
+group = "harsh"
+[cells.set]
+"label" = "TUNING"
+"strategy.theta_rel" = 1.5
+"strategy.eps_rel" = 1.0
+
+[[cells]]
+id = "fedavg_ref"
+config = "configs/p5/sync.toml"
+seeds = [0]
+group = "harsh"
+[cells.set]
+"label" = "TUNING"

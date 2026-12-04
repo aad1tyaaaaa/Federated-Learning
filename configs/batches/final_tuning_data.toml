@@ -1,0 +1,100 @@
+# TARGET-HOST TUNING 1/3 (eval on val): FedProx mu in {0.001, 0.01, 0.1, 1} at K = 100,
+# stable/homogeneous/alpha 0.1 (Phase 3 rule), SCAFFOLD divergence check, FedAvg reference.
+#   then: python3 -m emu.freeze results/batches/final_tuning_data
+name = "final_tuning_data"
+order_seed = 611
+
+[[cells]]
+id = "fedprox_mu0.001"
+config = "configs/final/sync.toml"
+seeds = [0]
+group = "tuning"
+[cells.set]
+"label" = "TUNING"
+"server.eval_set" = "val"
+"server.budget_rounds" = 40
+"server.budget_ref" = {system = "homogeneous", network = "stable", local_steps = 100}
+"scenario.network" = "stable"
+"scenario.system" = "homogeneous"
+"scenario.alpha" = 0.1
+"strategy.client.local_steps" = 100
+"strategy.name" = "fedprox"
+
+[[cells]]
+id = "fedprox_mu0.01"
+config = "configs/final/sync.toml"
+seeds = [0]
+group = "tuning"
+[cells.set]
+"label" = "TUNING"
+"server.eval_set" = "val"
+"server.budget_rounds" = 40
+"server.budget_ref" = {system = "homogeneous", network = "stable", local_steps = 100}
+"scenario.network" = "stable"
+"scenario.system" = "homogeneous"
+"scenario.alpha" = 0.1
+"strategy.client.local_steps" = 100
+"strategy.name" = "fedprox"
+
+[[cells]]
+id = "fedprox_mu0.1"
+config = "configs/final/sync.toml"
+seeds = [0]
+group = "tuning"
+[cells.set]
+"label" = "TUNING"
+"server.eval_set" = "val"
+"server.budget_rounds" = 40
+"server.budget_ref" = {system = "homogeneous", network = "stable", local_steps = 100}
+"scenario.network" = "stable"
+"scenario.system" = "homogeneous"
+"scenario.alpha" = 0.1
+"strategy.client.local_steps" = 100
+"strategy.name" = "fedprox"
+
+[[cells]]
+id = "fedprox_mu1"
+config = "configs/final/sync.toml"
+seeds = [0]
+group = "tuning"
+[cells.set]
+"label" = "TUNING"
+"server.eval_set" = "val"
+"server.budget_rounds" = 40
+"server.budget_ref" = {system = "homogeneous", network = "stable", local_steps = 100}
+"scenario.network" = "stable"
+"scenario.system" = "homogeneous"
+"scenario.alpha" = 0.1
+"strategy.client.local_steps" = 100
+"strategy.name" = "fedprox"
+
+[[cells]]
+id = "scaffold"
+config = "configs/final/sync.toml"
+seeds = [0]
+group = "tuning"
+[cells.set]
+"label" = "TUNING"
+"server.eval_set" = "val"
+"server.budget_rounds" = 40
+"server.budget_ref" = {system = "homogeneous", network = "stable", local_steps = 100}
+"scenario.network" = "stable"
+"scenario.system" = "homogeneous"
+"scenario.alpha" = 0.1
+"strategy.client.local_steps" = 100
+"strategy.name" = "scaffold"
+
+[[cells]]
+id = "fedavg_ref"
+config = "configs/final/sync.toml"
+seeds = [0]
+group = "tuning"
+[cells.set]
+"label" = "TUNING"
+"server.eval_set" = "val"
+"server.budget_rounds" = 40
+"server.budget_ref" = {system = "homogeneous", network = "stable", local_steps = 100}
+"scenario.network" = "stable"
+"scenario.system" = "homogeneous"
+"scenario.alpha" = 0.1
+"strategy.client.local_steps" = 100

@@ -1,0 +1,238 @@
+# FINAL system-heterogeneity block: stable links, alpha 0.5, K = 25, system {homogeneous, mild,
+# severe}; fedavg, fedavg_wait, fedasync, fedbuff, fedat (optional, literal; paper lambda 0.4).
+# Seeds 0-2. Budget: 30 healthy rounds of mild/stable/K=25 on the host (at least 480 s), same
+# for all presets. The mild cells of fedavg, fedavg_wait, fedbuff are ALSO the stable arms of the
+# dynamicity block (identical config and budget rule; not run twice).
+name = "final_system"
+order_seed = 602
+
+[[cells]]
+id = "fedavg_homogeneous"
+config = "configs/final/sync.toml"
+seeds = [0, 1, 2]
+group = "homogeneous"
+[cells.set]
+"server.budget_rounds" = 30
+"server.budget_min_s" = 480
+"server.budget_ref" = {system = "mild", network = "stable", local_steps = 25}
+"scenario.network" = "stable"
+"scenario.alpha" = 0.5
+"scenario.system" = "homogeneous"
+
+[[cells]]
+id = "fedavg_wait_homogeneous"
+config = "configs/final/sync.toml"
+seeds = [0, 1, 2]
+group = "homogeneous"
+[cells.set]
+"server.budget_rounds" = 30
+"server.budget_min_s" = 480
+"server.budget_ref" = {system = "mild", network = "stable", local_steps = 25}
+"scenario.network" = "stable"
+"scenario.alpha" = 0.5
+"scenario.system" = "homogeneous"
+"strategy.name" = "fedavg_wait"
+"strategy.round_timeout_s" = "none"
+
+[[cells]]
+id = "fedasync_homogeneous"
+config = "configs/final/async.toml"
+seeds = [0, 1, 2]
+group = "homogeneous"
+[cells.set]
+"server.budget_rounds" = 30
+"server.budget_min_s" = 480
+"server.budget_ref" = {system = "mild", network = "stable", local_steps = 25}
+"scenario.network" = "stable"
+"scenario.alpha" = 0.5
+"scenario.system" = "homogeneous"
+"strategy.name" = "fedasync"
+"strategy.alpha" = "@frozen:fedasync.alpha"
+"strategy.staleness_fn" = "@frozen:fedasync.staleness_fn"
+"strategy.p" = "@frozen:fedasync.p"
+"strategy.rho" = "@frozen:fedasync.rho"
+
+[[cells]]
+id = "fedbuff_homogeneous"
+config = "configs/final/async.toml"
+seeds = [0, 1, 2]
+group = "homogeneous"
+[cells.set]
+"server.budget_rounds" = 30
+"server.budget_min_s" = 480
+"server.budget_ref" = {system = "mild", network = "stable", local_steps = 25}
+"scenario.network" = "stable"
+"scenario.alpha" = 0.5
+"scenario.system" = "homogeneous"
+"strategy.name" = "fedbuff"
+"strategy.buffer_size" = "@frozen:fedbuff.buffer_size"
+"strategy.server_lr" = "@frozen:fedbuff.server_lr"
+
+[[cells]]
+id = "fedat_homogeneous"
+config = "configs/final/async.toml"
+seeds = [0, 1, 2]
+group = "homogeneous"
+[cells.set]
+"server.budget_rounds" = 30
+"server.budget_min_s" = 480
+"server.budget_ref" = {system = "mild", network = "stable", local_steps = 25}
+"scenario.network" = "stable"
+"scenario.alpha" = 0.5
+"scenario.system" = "homogeneous"
+"strategy.name" = "fedat"
+"strategy.n_tiers" = 2
+
+[[cells]]
+id = "fedavg_mild"
+config = "configs/final/sync.toml"
+seeds = [0, 1, 2]
+group = "mild"
+[cells.set]
+"server.budget_rounds" = 30
+"server.budget_min_s" = 480
+"server.budget_ref" = {system = "mild", network = "stable", local_steps = 25}
+"scenario.network" = "stable"
+"scenario.alpha" = 0.5
+"scenario.system" = "mild"
+
+[[cells]]
+id = "fedavg_wait_mild"
+config = "configs/final/sync.toml"
+seeds = [0, 1, 2]
+group = "mild"
+[cells.set]
+"server.budget_rounds" = 30
+"server.budget_min_s" = 480
+"server.budget_ref" = {system = "mild", network = "stable", local_steps = 25}
+"scenario.network" = "stable"
+"scenario.alpha" = 0.5
+"scenario.system" = "mild"
+"strategy.name" = "fedavg_wait"
+"strategy.round_timeout_s" = "none"
+
+[[cells]]
+id = "fedasync_mild"
+config = "configs/final/async.toml"
+seeds = [0, 1, 2]
+group = "mild"
+[cells.set]
+"server.budget_rounds" = 30
+"server.budget_min_s" = 480
+"server.budget_ref" = {system = "mild", network = "stable", local_steps = 25}
+"scenario.network" = "stable"
+"scenario.alpha" = 0.5
+"scenario.system" = "mild"
+"strategy.name" = "fedasync"
+"strategy.alpha" = "@frozen:fedasync.alpha"
+"strategy.staleness_fn" = "@frozen:fedasync.staleness_fn"
+"strategy.p" = "@frozen:fedasync.p"
+"strategy.rho" = "@frozen:fedasync.rho"
+
+[[cells]]
+id = "fedbuff_mild"
+config = "configs/final/async.toml"
+seeds = [0, 1, 2]
+group = "mild"
+[cells.set]
+"server.budget_rounds" = 30
+"server.budget_min_s" = 480
+"server.budget_ref" = {system = "mild", network = "stable", local_steps = 25}
+"scenario.network" = "stable"
+"scenario.alpha" = 0.5
+"scenario.system" = "mild"
+"strategy.name" = "fedbuff"
+"strategy.buffer_size" = "@frozen:fedbuff.buffer_size"
+"strategy.server_lr" = "@frozen:fedbuff.server_lr"
+
+[[cells]]
+id = "fedat_mild"
+config = "configs/final/async.toml"
+seeds = [0, 1, 2]
+group = "mild"
+[cells.set]
+"server.budget_rounds" = 30
+"server.budget_min_s" = 480
+"server.budget_ref" = {system = "mild", network = "stable", local_steps = 25}
+"scenario.network" = "stable"
+"scenario.alpha" = 0.5
+"scenario.system" = "mild"
+"strategy.name" = "fedat"
+"strategy.n_tiers" = 2
+
+[[cells]]
+id = "fedavg_severe"
+config = "configs/final/sync.toml"
+seeds = [0, 1, 2]
+group = "severe"
+[cells.set]
+"server.budget_rounds" = 30
+"server.budget_min_s" = 480
+"server.budget_ref" = {system = "mild", network = "stable", local_steps = 25}
+"scenario.network" = "stable"
+"scenario.alpha" = 0.5
+"scenario.system" = "severe"
+
+[[cells]]
+id = "fedavg_wait_severe"
+config = "configs/final/sync.toml"
+seeds = [0, 1, 2]
+group = "severe"
+[cells.set]
+"server.budget_rounds" = 30
+"server.budget_min_s" = 480
+"server.budget_ref" = {system = "mild", network = "stable", local_steps = 25}
+"scenario.network" = "stable"
+"scenario.alpha" = 0.5
+"scenario.system" = "severe"
+"strategy.name" = "fedavg_wait"
+"strategy.round_timeout_s" = "none"
+
+[[cells]]
+id = "fedasync_severe"
+config = "configs/final/async.toml"
+seeds = [0, 1, 2]
+group = "severe"
+[cells.set]
+"server.budget_rounds" = 30
+"server.budget_min_s" = 480
+"server.budget_ref" = {system = "mild", network = "stable", local_steps = 25}
+"scenario.network" = "stable"
+"scenario.alpha" = 0.5
+"scenario.system" = "severe"
+"strategy.name" = "fedasync"
+"strategy.alpha" = "@frozen:fedasync.alpha"
+"strategy.staleness_fn" = "@frozen:fedasync.staleness_fn"
+"strategy.p" = "@frozen:fedasync.p"
+"strategy.rho" = "@frozen:fedasync.rho"
+
+[[cells]]
+id = "fedbuff_severe"
+config = "configs/final/async.toml"
+seeds = [0, 1, 2]
+group = "severe"
+[cells.set]
+"server.budget_rounds" = 30
+"server.budget_min_s" = 480
+"server.budget_ref" = {system = "mild", network = "stable", local_steps = 25}
+"scenario.network" = "stable"
+"scenario.alpha" = 0.5
+"scenario.system" = "severe"
+"strategy.name" = "fedbuff"
+"strategy.buffer_size" = "@frozen:fedbuff.buffer_size"
+"strategy.server_lr" = "@frozen:fedbuff.server_lr"
+
+[[cells]]
+id = "fedat_severe"
+config = "configs/final/async.toml"
+seeds = [0, 1, 2]
+group = "severe"
+[cells.set]
+"server.budget_rounds" = 30
+"server.budget_min_s" = 480
+"server.budget_ref" = {system = "mild", network = "stable", local_steps = 25}
+"scenario.network" = "stable"
+"scenario.alpha" = 0.5
+"scenario.system" = "severe"
+"strategy.name" = "fedat"
+"strategy.n_tiers" = 2

@@ -63,8 +63,10 @@ Mapping onto what our server can measure (Phase 5; the server cannot query FLOPS
   * theta_T and epsilon in seconds (`theta_t_s`, `epsilon_s`). For portability across hosts
     the orchestrator can derive them from the calibrated fastest healthy task time t_fast:
     theta_t_s = theta_rel * t_fast (theta_rel tuned; the paper's 2.5 s on 6-15 s tasks is
-    0.17-0.42), epsilon_s = eps_rel * t_fast (default 0.1: our turnaround jitter is a few
-    %, up to 10 % on the dev laptop; the paper gives no value for its evaluation).
+    0.17-0.42), epsilon_s = eps_rel * t_fast (default 0.1; the paper gives no value for its
+    evaluation). With measured (noisy) T_i, epsilon is the margin that decides whether the
+    slowest selected MD makes D at all: on harsh links the same client's turnaround varies
+    2x (Phase 5 CHECK: 7.5-15.6 s), so eps_rel is tuned jointly with theta_rel.
   * min_clients default 1 (ADD may select a single MD); a round with no update by D is
     skipped (model unchanged), like FedAvg's.
   * Fixed local work K, lr, batch size as FedAvg; fraction / round_timeout_s do not apply.

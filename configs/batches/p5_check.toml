@@ -1,0 +1,66 @@
+# Phase 5 (5c) integration check (CHECK, 210 s): every method under the harsh preset
+# (Gilbert-Elliott links + outages), mild system, alpha 0.5, K = 25. The preset's outages
+# fall at 150/270/420 s; two extra outages are added so all three types occur in 210 s:
+# c2 blackholed 40 s at t=40, c3 asleep 30 s at t=95 (plus the preset's c1 sleep at 150).
+#   sg docker -c 'python3 -m emu.batch configs/batches/p5_check.toml --accept-warnings'
+name = "p5_check"
+order_seed = 5
+
+[[cells]]
+id = "fedavg"
+config = "configs/p5/sync.toml"
+seeds = [0]
+group = "check"
+[cells.set]
+"label" = "CHECK"
+"server.max_wall_s" = 210
+"server.time_budget_s" = 210
+"timeline.events" = [{t = 40, cid = 2, action = "blackhole", duration_s = 40}, {t = 95, cid = 3, action = "sleep", duration_s = 30}]
+
+[[cells]]
+id = "fedavg_wait"
+config = "configs/p5/sync.toml"
+seeds = [0]
+group = "check"
+[cells.set]
+"label" = "CHECK"
+"server.max_wall_s" = 210
+"server.time_budget_s" = 210
+"timeline.events" = [{t = 40, cid = 2, action = "blackhole", duration_s = 40}, {t = 95, cid = 3, action = "sleep", duration_s = 30}]
+"strategy.name" = "fedavg_wait"
+"strategy.round_timeout_s" = "none"
+
+[[cells]]
+id = "fedbuff"
+config = "configs/p5/async.toml"
+seeds = [0]
+group = "check"
+[cells.set]
+"label" = "CHECK"
+"server.max_wall_s" = 210
+"server.time_budget_s" = 210
+"timeline.events" = [{t = 40, cid = 2, action = "blackhole", duration_s = 40}, {t = 95, cid = 3, action = "sleep", duration_s = 30}]
+"strategy.buffer_size" = "@frozen:fedbuff.buffer_size"
+"strategy.server_lr" = "@frozen:fedbuff.server_lr"
+
+[[cells]]
+id = "safa"
+config = "configs/p5/safa.toml"
+seeds = [0]
+group = "check"
+[cells.set]
+"label" = "CHECK"
+"server.max_wall_s" = 210
+"server.time_budget_s" = 210
+"timeline.events" = [{t = 40, cid = 2, action = "blackhole", duration_s = 40}, {t = 95, cid = 3, action = "sleep", duration_s = 30}]
+
+[[cells]]
+id = "add"
+config = "configs/p5/add.toml"
+seeds = [0]
+group = "check"
+[cells.set]
+"label" = "CHECK"
+"server.max_wall_s" = 210
+"server.time_budget_s" = 210
+"timeline.events" = [{t = 40, cid = 2, action = "blackhole", duration_s = 40}, {t = 95, cid = 3, action = "sleep", duration_s = 30}]

@@ -85,7 +85,13 @@ profile, so dev benchmarks are not representative.
 - Implemented (`fl/strategies/`): `fedavg` (3x-healthy-round safety timeout + min_clients),
   `fedavg_wait` (no timeout: the straggler-cost baseline), `fedprox`, `scaffold`, `fednova`,
   `fedasync`, `fedbuff`, `fedat` (async: `fl/strategies/asyncbase.py`; eval every >= 10 s of
-  wall clock by default, staleness stats in every summary).
+  wall clock by default, staleness stats in every summary), `safa`, `add` (dynamicity;
+  T_lim / theta_T / epsilon resolved from the calibration by the orchestrator).
+- A cancelled task's re-sent update (client reconnected) is judged by the strategy
+  (`judge_resend`): sync rejects it, async/SAFA accept it under their staleness rules.
+  Sync rounds preempt a client's expired/cancelled task when re-tasking it (`preempt_task`).
+- Budgets of the final runs are host-agnostic: `server.budget_rounds` x the predicted healthy
+  round of `server.budget_ref` on this host's calibration (`emu/runlength.budget`).
   Each docstring has the paper's equations and every engine-specific choice.
 - Method state that travels with the model (SCAFFOLD controls) uses extra tensors in the
   same frames and is counted separately in traffic stats.

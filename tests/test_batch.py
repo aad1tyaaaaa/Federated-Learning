@@ -194,6 +194,22 @@ class TestFreeze(unittest.TestCase):
         mu, _ = freeze.select_mu([row(0.1, 0.61), row(0.01, 0.60)])
         self.assertEqual(mu, 0.1)
 
+    def test_joint_grid_add(self):
+        from emu import freeze
+
+        def row(th, ep, area):
+            return {"strategy": "add", "acc_time_area": str(area), "final_val_acc": "0.6", "versions": "9",
+                    "accepted": "20", "run_id": f"r{th}_{ep}",
+                    "summary": {"strategy": {"params": {"theta_t_s": 3 * th, "epsilon_s": 3 * ep}}},
+                    "cfg": {"strategy": {"theta_rel": th, "eps_rel": ep, "history": 3}}}
+        rows = [row(0.4, 0.1, 0.30), row(0.4, 1.0, 0.45), row(1.5, 0.5, 0.4505), row(1.5, 0.1, 0.2)]
+        chosen, grid, fixed = freeze.select_param(rows, "add", freeze.DYN_GRIDS)
+        self.assertEqual(chosen, (1.5, 0.5))     # best; the default (0.4, 0.1) is not within the tie
+        self.assertEqual(fixed, {"history": 3})
+        rows[0] = row(0.4, 0.1, 0.4495)
+        chosen, _, _ = freeze.select_param(rows, "add", freeze.DYN_GRIDS)
+        self.assertEqual(chosen, (0.4, 0.1))     # within 0.002 of the best: the default wins
+
 
 if __name__ == "__main__":
     unittest.main()

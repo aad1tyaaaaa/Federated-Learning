@@ -1,0 +1,170 @@
+# TARGET-HOST TUNING 3/3 (eval on val): SAFA tau in {2, 3, 5} (C = 0.5), ADD theta_rel in
+# {0.4, 1.5} x eps_rel in {0.1, 0.5, 1.0}, harsh/mild/alpha 0.5, K = 25 (Phase 5 rule), FedAvg reference.
+#   then: python3 -m emu.freeze results/batches/final_tuning_dyn
+name = "final_tuning_dyn"
+order_seed = 613
+
+[[cells]]
+id = "safa_tau2"
+config = "configs/final/safa.toml"
+seeds = [0]
+group = "tuning"
+[cells.set]
+"label" = "TUNING"
+"server.eval_set" = "val"
+"server.budget_rounds" = 30
+"server.budget_min_s" = 480
+"server.budget_ref" = {system = "mild", network = "stable", local_steps = 25}
+"scenario.network" = "harsh"
+"scenario.system" = "mild"
+"scenario.alpha" = 0.5
+"strategy.lag_tolerance" = 2
+
+[[cells]]
+id = "safa_tau3"
+config = "configs/final/safa.toml"
+seeds = [0]
+group = "tuning"
+[cells.set]
+"label" = "TUNING"
+"server.eval_set" = "val"
+"server.budget_rounds" = 30
+"server.budget_min_s" = 480
+"server.budget_ref" = {system = "mild", network = "stable", local_steps = 25}
+"scenario.network" = "harsh"
+"scenario.system" = "mild"
+"scenario.alpha" = 0.5
+"strategy.lag_tolerance" = 3
+
+[[cells]]
+id = "safa_tau5"
+config = "configs/final/safa.toml"
+seeds = [0]
+group = "tuning"
+[cells.set]
+"label" = "TUNING"
+"server.eval_set" = "val"
+"server.budget_rounds" = 30
+"server.budget_min_s" = 480
+"server.budget_ref" = {system = "mild", network = "stable", local_steps = 25}
+"scenario.network" = "harsh"
+"scenario.system" = "mild"
+"scenario.alpha" = 0.5
+"strategy.lag_tolerance" = 5
+
+[[cells]]
+id = "add_th0.4_eps0.1"
+config = "configs/final/add.toml"
+seeds = [0]
+group = "tuning"
+[cells.set]
+"label" = "TUNING"
+"server.eval_set" = "val"
+"server.budget_rounds" = 30
+"server.budget_min_s" = 480
+"server.budget_ref" = {system = "mild", network = "stable", local_steps = 25}
+"scenario.network" = "harsh"
+"scenario.system" = "mild"
+"scenario.alpha" = 0.5
+"strategy.theta_rel" = 0.4
+"strategy.eps_rel" = 0.1
+
+[[cells]]
+id = "add_th0.4_eps0.5"
+config = "configs/final/add.toml"
+seeds = [0]
+group = "tuning"
+[cells.set]
+"label" = "TUNING"
+"server.eval_set" = "val"
+"server.budget_rounds" = 30
+"server.budget_min_s" = 480
+"server.budget_ref" = {system = "mild", network = "stable", local_steps = 25}
+"scenario.network" = "harsh"
+"scenario.system" = "mild"
+"scenario.alpha" = 0.5
+"strategy.theta_rel" = 0.4
+"strategy.eps_rel" = 0.5
+
+[[cells]]
+id = "add_th0.4_eps1.0"
+config = "configs/final/add.toml"
+seeds = [0]
+group = "tuning"
+[cells.set]
+"label" = "TUNING"
+"server.eval_set" = "val"
+"server.budget_rounds" = 30
+"server.budget_min_s" = 480
+"server.budget_ref" = {system = "mild", network = "stable", local_steps = 25}
+"scenario.network" = "harsh"
+"scenario.system" = "mild"
+"scenario.alpha" = 0.5
+"strategy.theta_rel" = 0.4
+"strategy.eps_rel" = 1.0
+
+[[cells]]
+id = "add_th1.5_eps0.1"
+config = "configs/final/add.toml"
+seeds = [0]
+group = "tuning"
+[cells.set]
+"label" = "TUNING"
+"server.eval_set" = "val"
+"server.budget_rounds" = 30
+"server.budget_min_s" = 480
+"server.budget_ref" = {system = "mild", network = "stable", local_steps = 25}
+"scenario.network" = "harsh"
+"scenario.system" = "mild"
+"scenario.alpha" = 0.5
+"strategy.theta_rel" = 1.5
+"strategy.eps_rel" = 0.1
+
+[[cells]]
+id = "add_th1.5_eps0.5"
+config = "configs/final/add.toml"
+seeds = [0]
+group = "tuning"
+[cells.set]
+"label" = "TUNING"
+"server.eval_set" = "val"
+"server.budget_rounds" = 30
+"server.budget_min_s" = 480
+"server.budget_ref" = {system = "mild", network = "stable", local_steps = 25}
+"scenario.network" = "harsh"
+"scenario.system" = "mild"
+"scenario.alpha" = 0.5
+"strategy.theta_rel" = 1.5
+"strategy.eps_rel" = 0.5
+
+[[cells]]
+id = "add_th1.5_eps1.0"
+config = "configs/final/add.toml"
+seeds = [0]
+group = "tuning"
+[cells.set]
+"label" = "TUNING"
+"server.eval_set" = "val"
+"server.budget_rounds" = 30
+"server.budget_min_s" = 480
+"server.budget_ref" = {system = "mild", network = "stable", local_steps = 25}
+"scenario.network" = "harsh"
+"scenario.system" = "mild"
+"scenario.alpha" = 0.5
+"strategy.theta_rel" = 1.5
+"strategy.eps_rel" = 1.0
+
+[[cells]]
+id = "fedavg_ref"
+config = "configs/final/sync.toml"
+seeds = [0]
+group = "tuning"
+[cells.set]
+"label" = "TUNING"
+"server.eval_set" = "val"
+"server.budget_rounds" = 30
+"server.budget_min_s" = 480
+"server.budget_ref" = {system = "mild", network = "stable", local_steps = 25}
+"scenario.network" = "harsh"
+"scenario.system" = "mild"
+"scenario.alpha" = 0.5

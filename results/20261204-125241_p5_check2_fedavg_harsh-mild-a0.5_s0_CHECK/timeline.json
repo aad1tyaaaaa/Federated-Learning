@@ -1,0 +1,522 @@
+{
+ "seed": 0,
+ "duration_s": 210.0,
+ "events": [
+  {
+   "t": 0.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 1.0,
+    "seed": 1905265540
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 1.0,
+    "seed": 4058189238
+   },
+   "id": 0
+  },
+  {
+   "t": 0.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 1.0,
+    "seed": 1976843849
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 1.0,
+    "seed": 386480194
+   },
+   "id": 1
+  },
+  {
+   "t": 0.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 1.0,
+    "seed": 537779576
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 1.0,
+    "seed": 790669040
+   },
+   "id": 2
+  },
+  {
+   "t": 0.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 1.0,
+    "seed": 1050765657
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 1.0,
+    "seed": 2889885767
+   },
+   "id": 3
+  },
+  {
+   "t": 10.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 5.0,
+    "seed": 793325557
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 5.0,
+    "seed": 1510548321
+   },
+   "id": 4
+  },
+  {
+   "t": 20.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 1.0,
+    "seed": 2780994182
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 1.0,
+    "seed": 540188466
+   },
+   "id": 5
+  },
+  {
+   "t": 40.0,
+   "cid": 2,
+   "kind": "blackhole_on",
+   "source": "explicit",
+   "duration_s": 40.0,
+   "id": 6
+  },
+  {
+   "t": 50.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 5.0,
+    "seed": 3185506443
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 5.0,
+    "seed": 3779459274
+   },
+   "id": 7
+  },
+  {
+   "t": 70.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 5.0,
+    "seed": 2848651123
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 5.0,
+    "seed": 2555786342
+   },
+   "id": 8
+  },
+  {
+   "t": 70.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 5.0,
+    "seed": 1509208401
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 2.0,
+    "loss_pct": 5.0,
+    "seed": 225012278
+   },
+   "id": 9
+  },
+  {
+   "t": 80.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 1.0,
+    "seed": 1316284709
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 1.0,
+    "seed": 2431765998
+   },
+   "id": 10
+  },
+  {
+   "t": 80.0,
+   "cid": 2,
+   "kind": "blackhole_off",
+   "source": "explicit",
+   "id": 11
+  },
+  {
+   "t": 80.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 5.0,
+    "seed": 2639667302
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 5.0,
+    "seed": 2527757802
+   },
+   "id": 12
+  },
+  {
+   "t": 90.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 5.0,
+    "seed": 1357164019
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 5.0,
+    "seed": 1430770440
+   },
+   "id": 13
+  },
+  {
+   "t": 95.0,
+   "cid": 3,
+   "kind": "pause",
+   "source": "explicit",
+   "duration_s": 30.0,
+   "id": 14
+  },
+  {
+   "t": 110.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 1.0,
+    "seed": 3100429163
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 100,
+    "loss_pct": 1.0,
+    "seed": 3491595070
+   },
+   "id": 15
+  },
+  {
+   "t": 125.0,
+   "cid": 3,
+   "kind": "unpause",
+   "source": "explicit",
+   "id": 16
+  },
+  {
+   "t": 130.0,
+   "cid": 0,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 5.0,
+    "seed": 2005647639
+   },
+   "down": {
+    "delay_ms": 5,
+    "rate_mbit": 20.0,
+    "loss_pct": 5.0,
+    "seed": 798313803
+   },
+   "id": 17
+  },
+  {
+   "t": 130.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 1.0,
+    "seed": 3807935526
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 20,
+    "loss_pct": 1.0,
+    "seed": 3336108719
+   },
+   "id": 18
+  },
+  {
+   "t": 140.0,
+   "cid": 3,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 1.0,
+    "seed": 3981447076
+   },
+   "down": {
+    "delay_ms": 40,
+    "rate_mbit": 10,
+    "loss_pct": 1.0,
+    "seed": 580991002
+   },
+   "id": 19
+  },
+  {
+   "t": 150.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "good",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 1.0,
+    "seed": 3934070893
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 50,
+    "loss_pct": 1.0,
+    "seed": 1693673889
+   },
+   "id": 20
+  },
+  {
+   "t": 150.0,
+   "cid": 1,
+   "kind": "pause",
+   "source": "explicit",
+   "duration_s": 30.0,
+   "id": 21
+  },
+  {
+   "t": 180.0,
+   "cid": 1,
+   "kind": "unpause",
+   "source": "explicit",
+   "id": 22
+  },
+  {
+   "t": 190.0,
+   "cid": 1,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 5.0,
+    "seed": 918585085
+   },
+   "down": {
+    "delay_ms": 10,
+    "rate_mbit": 10.0,
+    "loss_pct": 5.0,
+    "seed": 471141534
+   },
+   "id": 23
+  },
+  {
+   "t": 200.0,
+   "cid": 2,
+   "kind": "link",
+   "source": "ge",
+   "ge_state": "bad",
+   "up": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 5.0,
+    "seed": 855406575
+   },
+   "down": {
+    "delay_ms": 20,
+    "rate_mbit": 4.0,
+    "loss_pct": 5.0,
+    "seed": 2521593859
+   },
+   "id": 24
+  },
+  {
+   "t": 310.0,
+   "cid": 2,
+   "kind": "blackhole_off",
+   "source": "explicit",
+   "id": 25
+  },
+  {
+   "t": 450.0,
+   "cid": 3,
+   "kind": "unpause",
+   "source": "explicit",
+   "id": 26
+  }
+ ],
+ "ge_states": {
+  "0": {
+   "step_s": 10,
+   "states": "010001111110011111111",
+   "bad_fraction": 0.714
+  },
+  "1": {
+   "step_s": 10,
+   "states": "000000010111111000011",
+   "bad_fraction": 0.429
+  },
+  "2": {
+   "step_s": 10,
+   "states": "000000001111100000001",
+   "bad_fraction": 0.286
+  },
+  "3": {
+   "step_s": 10,
+   "states": "000000011111110000000",
+   "bad_fraction": 0.333
+  }
+ },
+ "sha256": "bafcb3849cf87457",
+ "config": {
+  "gilbert_elliott": [
+   {
+    "step_s": 10,
+    "p_gb": 0.15,
+    "p_bg": 0.25,
+    "good": {
+     "loss_pct": 1.0
+    },
+    "bad": {
+     "rate_factor": 0.2,
+     "loss_pct": 5.0
+    },
+    "cids": [
+     0,
+     1,
+     2,
+     3
+    ]
+   }
+  ],
+  "events": [
+   {
+    "t": 150,
+    "cid": 1,
+    "action": "sleep",
+    "duration_s": 30
+   },
+   {
+    "t": 270,
+    "cid": 2,
+    "action": "blackhole",
+    "duration_s": 40
+   },
+   {
+    "t": 420,
+    "cid": 3,
+    "action": "sleep",
+    "duration_s": 30
+   },
+   {
+    "t": 40,
+    "cid": 2,
+    "action": "blackhole",
+    "duration_s": 40
+   },
+   {
+    "t": 95,
+    "cid": 3,
+    "action": "sleep",
+    "duration_s": 30
+   }
+  ]
+ }
+}

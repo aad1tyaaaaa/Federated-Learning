@@ -1,0 +1,111 @@
+# FINAL combined block: harsh links / severe system / alpha 0.1, K = 25 (planner: shows the
+# fast-client data bias of the async methods); fedavg, fedprox, scaffold, fedasync, fedbuff,
+# safa, add. Seeds 0-2. Budget: 30 healthy rounds of severe/stable/K=25, at least 480 s.
+# FedProx uses the mu frozen at K = 100 (the only tuned mu); noted as a caveat.
+name = "final_combined"
+order_seed = 604
+
+[[cells]]
+id = "fedavg"
+config = "configs/final/sync.toml"
+seeds = [0, 1, 2]
+group = "combined"
+[cells.set]
+"server.budget_rounds" = 30
+"server.budget_ref" = {system = "severe", network = "stable", local_steps = 25}
+"server.budget_min_s" = 480
+"scenario.network" = "harsh"
+"scenario.system" = "severe"
+"scenario.alpha" = 0.1
+
+[[cells]]
+id = "fedprox"
+config = "configs/final/sync.toml"
+seeds = [0, 1, 2]
+group = "combined"
+[cells.set]
+"server.budget_rounds" = 30
+"server.budget_ref" = {system = "severe", network = "stable", local_steps = 25}
+"server.budget_min_s" = 480
+"scenario.network" = "harsh"
+"scenario.system" = "severe"
+"scenario.alpha" = 0.1
+"strategy.name" = "fedprox"
+"strategy.mu" = "@frozen:fedprox.mu"
+
+[[cells]]
+id = "scaffold"
+config = "configs/final/sync.toml"
+seeds = [0, 1, 2]
+group = "combined"
+[cells.set]
+"server.budget_rounds" = 30
+"server.budget_ref" = {system = "severe", network = "stable", local_steps = 25}
+"server.budget_min_s" = 480
+"scenario.network" = "harsh"
+"scenario.system" = "severe"
+"scenario.alpha" = 0.1
+"strategy.name" = "scaffold"
+
+[[cells]]
+id = "fedasync"
+config = "configs/final/async.toml"
+seeds = [0, 1, 2]
+group = "combined"
+[cells.set]
+"server.budget_rounds" = 30
+"server.budget_ref" = {system = "severe", network = "stable", local_steps = 25}
+"server.budget_min_s" = 480
+"scenario.network" = "harsh"
+"scenario.system" = "severe"
+"scenario.alpha" = 0.1
+"strategy.name" = "fedasync"
+"strategy.alpha" = "@frozen:fedasync.alpha"
+"strategy.staleness_fn" = "@frozen:fedasync.staleness_fn"
+"strategy.p" = "@frozen:fedasync.p"
+"strategy.rho" = "@frozen:fedasync.rho"
+
+[[cells]]
+id = "fedbuff"
+config = "configs/final/async.toml"
+seeds = [0, 1, 2]
+group = "combined"
+[cells.set]
+"server.budget_rounds" = 30
+"server.budget_ref" = {system = "severe", network = "stable", local_steps = 25}
+"server.budget_min_s" = 480
+"scenario.network" = "harsh"
+"scenario.system" = "severe"
+"scenario.alpha" = 0.1
+"strategy.name" = "fedbuff"
+"strategy.buffer_size" = "@frozen:fedbuff.buffer_size"
+"strategy.server_lr" = "@frozen:fedbuff.server_lr"
+
+[[cells]]
+id = "safa"
+config = "configs/final/safa.toml"
+seeds = [0, 1, 2]
+group = "combined"
+[cells.set]
+"server.budget_rounds" = 30
+"server.budget_ref" = {system = "severe", network = "stable", local_steps = 25}
+"server.budget_min_s" = 480
+"scenario.network" = "harsh"
+"scenario.system" = "severe"
+"scenario.alpha" = 0.1
+"strategy.lag_tolerance" = "@frozen:safa.lag_tolerance"
+
+[[cells]]
+id = "add"
+config = "configs/final/add.toml"
+seeds = [0, 1, 2]
+group = "combined"
+[cells.set]
+"server.budget_rounds" = 30
+"server.budget_ref" = {system = "severe", network = "stable", local_steps = 25}
+"server.budget_min_s" = 480
+"scenario.network" = "harsh"
+"scenario.system" = "severe"
+"scenario.alpha" = 0.1
+"strategy.theta_rel" = "@frozen:add.theta_rel"
+"strategy.eps_rel" = "@frozen:add.eps_rel"
