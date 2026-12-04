@@ -117,6 +117,10 @@ class Strategy:
 
     def on_update(self, srv, upd: Update) -> None: ...
 
+    def on_probe_reply(self, srv, cid: int, probe: dict) -> None:
+        """A state-report probe (srv.probe) came back: probe has cid, nbytes, reply_bytes,
+        sent_at, elapsed_s, step_s (client's last compute time per step) and the caller's info."""
+
     def on_update_rejected(self, srv, task: Task, reason: str, received_at: float) -> None:
         """An update for this client's own task was rejected (after the server's bookkeeping).
         E.g. ADD observes the true completion time of a late update."""

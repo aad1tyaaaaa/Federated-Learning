@@ -38,6 +38,11 @@ after the first take longer than 1.07x the reference. Asynchronous runs (no roun
 accepted task's turnaround divided by its client's own p25 turnaround (first task of each
 client skipped), flagged when > qc_slow_pct of tasks exceed 1.25x. Flagged rows stay `done`: the flag
 tells the reader to rerun or discount them (DEV runs are not rerun; planner, Phase 3).
+With `qc_rerun_once = true` in the batch file (all final batches; planner, Phase 5.5) a
+flagged run is marked `qc_flagged` and its cell rerun ONCE; if the rerun is flagged again it
+is kept (`done`, qc "... (kept: flagged again after one rerun)") and reported. Never more
+than one QC rerun per cell; `qc_flagged` rows do not count towards `max_attempts`, which
+bounds the other failures (link verification, host interference > max_host_cpu).
 
 Ledger (results/batches/<name>/ledger.csv), one row per attempt: cell, seed, attempt,
 status, run_id, eval_set, final_val_acc / final_test_acc, acc_time_area, time_to_target_s,
@@ -62,7 +67,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FIELDS = ["cell", "group", "seed", "attempt", "status", "run_id", "label", "strategy", "eval_set",
           "final_val_acc", "final_test_acc", "acc_time_area", "time_budget_s", "time_to_target_s",
           "mb_to_target", "wall_s", "stop_reason", "versions", "accepted", "bytes_down_mb", "bytes_up_mb",
-          "extra_down_mb", "extra_up_mb", "accepted_by_client", "staleness_mean", "staleness_p95",
+          "extra_down_mb", "extra_up_mb", "probe_mb", "accepted_by_client", "staleness_mean", "staleness_p95",
           "staleness_max", "host_cpu_other", "slow_rounds", "qc", "started", "finished", "error"]
 SLOW_FACTOR = 1.07
 # Asynchronous runs: per-task turnaround is noisier than a synchronous round (one client,
@@ -248,6 +253,7 @@ def summarize(run_id: str) -> dict:
             "bytes_up_mb": round(tr.get("bytes_up", s.get("bytes_recv", 0)) / 1e6, 1),
             "extra_down_mb": round(tr.get("extra_down", 0) / 1e6, 1),
             "extra_up_mb": round(tr.get("extra_up", 0) / 1e6, 1),
+            "probe_mb": round((tr.get("probe_down", 0) + tr.get("probe_up", 0)) / 1e6, 2),
             "accepted_by_client": " ".join(f"c{c}:{n}" for c, n in (m.get("accepted_by_client") or {}).items()),
             "staleness_mean": (m.get("staleness") or {}).get("mean", ""),
             "staleness_p95": (m.get("staleness") or {}).get("p95", ""),
@@ -307,8 +313,8 @@ def report(batch: dict, out_dir: str, rows: list[dict]) -> str:
         L += [f"## {g or 'all'}", "",
               f"| cell | seed | area | final {es} acc | time to target (s) | MB to target | versions | accepted | "
               "accepted per client | staleness mean/p95/max | "
-              "MB down (extras) | MB up (extras) | wall s | QC | run |",
-              "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+              "MB down (extras) | MB up (extras) | probe MB | wall s | QC | run |",
+              "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
         for r in rs:
             acc = r["final_val_acc"] or r["final_test_acc"]
             area = f"{float(r['acc_time_area']):.4f}" if r["acc_time_area"] else ""
@@ -317,7 +323,7 @@ def report(batch: dict, out_dir: str, rows: list[dict]) -> str:
                      f"{r['versions']} | {r['accepted']} | {r.get('accepted_by_client', '')} | "
                      f"{r.get('staleness_mean', '')}/{r.get('staleness_p95', '')}/{r.get('staleness_max', '')} | "
                      f"{r['bytes_down_mb']} ({r['extra_down_mb']}) | "
-                     f"{r['bytes_up_mb']} ({r['extra_up_mb']}) | {r['wall_s']} | {r.get('qc', '')} | `{r['run_id']}` |")
+                     f"{r['bytes_up_mb']} ({r['extra_up_mb']}) | {r.get('probe_mb') or 0} | {r['wall_s']} | {r.get('qc', '')} | `{r['run_id']}` |")
         L.append("")
         try:
             from . import outages
@@ -373,7 +379,10 @@ def main():
             r["status"], r["error"] = "interrupted", r.get("error") or "batch stopped during this run"
     for r in rows:
         if r["status"] == "done" and r.get("run_id"):
+            kept = "(kept:" in (r.get("qc") or "")
             r.update(qc(r["run_id"], float(batch.get("qc_slow_pct", 10.0))))
+            if kept and r["qc"].startswith("host-disturbed"):
+                r["qc"] = f"{r['qc']} (kept: flagged again after one rerun)"
     for spec in a.invalidate:
         key, _, reason = spec.partition("=")
         cell, _, seed = key.partition(":")
@@ -390,11 +399,13 @@ def main():
         return
     max_cpu = float(batch.get("max_host_cpu", 1.0))
     max_attempts = int(batch.get("max_attempts", 3))
+    qc_rerun = bool(batch.get("qc_rerun_once", False))
 
-    def attempts(c):
-        return sum(r["cell"] == c["cell"] and int(r["seed"]) == c["seed"] for r in rows)
+    def attempts(c, count_qc=True):
+        return sum(r["cell"] == c["cell"] and int(r["seed"]) == c["seed"]
+                   and (count_qc or r["status"] != "qc_flagged") for r in rows)
 
-    todo = [c for c in cells if not is_done(rows, c) and attempts(c) < max_attempts]
+    todo = [c for c in cells if not is_done(rows, c) and attempts(c, False) < max_attempts]
     print(f"[{now()}] batch {batch['name']}: {len(cells)} cells, {sum(is_done(rows, c) for c in cells)} done, "
           f"{len(todo)} to run; order: {[(c['cell'], c['seed']) for c in todo]}", flush=True)
     if a.dry_run:
@@ -427,11 +438,18 @@ def main():
             if row["status"] == "done" and row.get("host_cpu_other") not in ("", None) \
                     and float(row["host_cpu_other"]) > max_cpu:
                 row.update(status="invalid", error=f"host interference {row['host_cpu_other']} cores > {max_cpu}")
+            if row["status"] == "done" and qc_rerun and str(row.get("qc", "")).startswith("host-disturbed"):
+                again = any(r is not row and r["cell"] == c["cell"] and int(r["seed"]) == c["seed"]
+                            and r["status"] == "qc_flagged" for r in rows)
+                if again:   # flagged again after its one rerun: keep it, flagged (planner, Phase 5.5)
+                    row["qc"] = f"{row['qc']} (kept: flagged again after one rerun)"
+                else:
+                    row.update(status="qc_flagged", error="QC flag: rerun once")
             write_ledger(ledger, rows)
             print(f"[{now()}]   -> {row['status']} {run_id} area={row.get('acc_time_area')} "
                   f"final={row.get('final_val_acc') or row.get('final_test_acc')} {row.get('error') or ''}",
                   flush=True)
-        todo = [c for c in cells if not is_done(rows, c) and attempts(c) < max_attempts]
+        todo = [c for c in cells if not is_done(rows, c) and attempts(c, False) < max_attempts]
         if todo:
             print(f"[{now()}] retry pass: {[(c['cell'], c['seed']) for c in todo]}", flush=True)
     print(report(batch, out_dir, rows), flush=True)

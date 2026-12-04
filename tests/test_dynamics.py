@@ -358,6 +358,139 @@ class TestADDEngine(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(st.hist[2]), 1)                  # elapsed time at expiry (lower bound)
 
 
+def probes(fc, phase=None):
+    return [h for h, _ in fc.inbox if h["type"] == P.PROBE]
+
+
+def reply_probe(srv, fc, header, step_s=None, nbytes=100):
+    srv.on_message(fc.cid, {"type": P.PROBE_REPLY, "probe_id": header["probe_id"], "step_s": step_s},
+                   {}, nbytes, fc.token)
+
+
+class TestADDStateReport(unittest.IsolatedAsyncioTestCase):
+    """Phase 5.5 (planner 1a): idle unselected clients report state every round (timed probe)."""
+
+    async def test_probe_estimate_by_hand(self):
+        c = add_cfg(prior_compute_s=[1.0, 1.5, 2.0, 8.0], probe_bytes=1000, probe_delay_s=0)
+        srv = Server(c, build_strategy(c["strategy"]))
+        clock = [0.0]
+        srv.now = lambda: clock[0]
+        cl = [FakeClient(srv, i, NS[i]) for i in range(4)]
+        for x in cl:
+            x.hello()
+        await flush()
+        st, mb = srv.strategy, srv.model_bytes
+        self.assertEqual([len(x.tasks()) for x in cl], [1, 1, 0, 0])      # {0, 1} selected
+        self.assertEqual([len(probes(x)) for x in cl], [0, 0, 1, 1])      # idle unselected probed
+        p0 = probes(cl[2])[0]
+        self.assertEqual(p0["reply_bytes"], 0)
+        clock[0] = 0.1
+        reply_probe(srv, cl[2], p0)                                       # t0 = 0.1
+        reply_probe(srv, cl[3], probes(cl[3])[0])
+        await flush()
+        p1 = probes(cl[2])[1]
+        self.assertEqual(p1["reply_bytes"], 1000)
+        self.assertEqual(cl[2].inbox[-1][1]["p"].nbytes, 1000)
+        clock[0] = 0.1004
+        reply_probe(srv, cl[2], p1, step_s=None, nbytes=1100)            # t1 = 0.0004 (+ after t0)
+        reply_probe(srv, cl[3], probes(cl[3])[1], step_s=0.5, nbytes=1100)
+        await flush()
+        # t1 is measured from the phase-1 send (at 0.1): 0.0004 s; t1 - t0 < 0 -> clamped to 0
+        self.assertAlmostEqual(st.hist[2][-1], 0.1 + 0 + 2.0 + 0.1, places=6)   # prior compute
+        self.assertAlmostEqual(st.hist[3][-1], 0.1 + 0 + 3 * 0.5 + 0.1, places=6)  # K x reported step
+        self.assertEqual(st.n_probe_estimates, 2)
+        tr = srv.traffic
+        self.assertEqual((tr[2]["probe_down"], tr[2]["probe_up"]), (200, 1200))
+        self.assertEqual(tr[0]["probe_down"], 0)
+        self.assertEqual(srv.bytes_probe_recv, 2400)
+        ev = [e for e in _events(srv) if e["ev"] == "add_probe"]
+        self.assertEqual([e["compute_src"] for e in ev], ["prior", "measured"])
+
+    async def test_link_scaled_to_model_size(self):
+        c = add_cfg(prior_compute_s=[1.0, 1.5, 2.0, 8.0], probe_bytes=1000, probe_delay_s=0)
+        srv = Server(c, build_strategy(c["strategy"]))
+        clock = [0.0]
+        srv.now = lambda: clock[0]
+        cl = [FakeClient(srv, i, NS[i]) for i in range(4)]
+        for x in cl:
+            x.hello()
+        await flush()
+        clock[0] = 0.05
+        reply_probe(srv, cl[2], probes(cl[2])[0])          # t0 = 0.05 (sent at 0)
+        await flush()
+        clock[0] = 0.05 + 0.25
+        reply_probe(srv, cl[2], probes(cl[2])[1])          # t1 = 0.25 (sent at 0.05)
+        await flush()
+        mb = srv.model_bytes
+        link = 0.05 + (0.25 - 0.05) * (2 * mb) / (2 * 1000)
+        self.assertAlmostEqual(srv.strategy.hist[2][-1], link + 2.0 + 0.1, places=6)
+
+    async def test_no_probe_for_busy_or_disabled_and_left_client(self):
+        c = add_cfg(prior_times_s=[5.0, 5.5, 6.0, 20.0], probe_delay_s=0)
+        srv = Server(c, build_strategy(c["strategy"]))
+        cl = [FakeClient(srv, i, NS[i]) for i in range(4)]
+        for x in cl:
+            x.hello()
+        await flush()
+        self.assertEqual([len(probes(x)) for x in cl], [0, 0, 0, 1])
+        srv.on_disconnect(3, cl[3].token, reason="hb_timeout")             # probe never answered
+        self.assertNotIn(3, srv.strategy.probing)
+        self.assertEqual(srv._probes, {})
+        # c2 expires -> busy: not probed in the next round
+        y = scaled(srv.weights, 2.0)
+        cl[0].update(cl[0].tasks()[0], y); cl[1].update(cl[1].tasks()[0], y)
+        await flush()
+        srv.expire(cl[2].tasks()[0]["task_id"])
+        await flush()
+        self.assertIn(2, srv.strategy.busy)
+        self.assertEqual(len(probes(cl[2])), 0)
+        c = add_cfg(state_report=False)
+        srv = Server(c, build_strategy(c["strategy"]))
+        cl = [FakeClient(srv, i, NS[i]) for i in range(4)]
+        for x in cl:
+            x.hello()
+        await flush()
+        self.assertEqual(sum(len(probes(x)) for x in cl), 0)
+
+    def test_tcp_probe_round_trip(self):
+        """Real clients answer probes; the never-selected client gets fresh estimates."""
+        torch.set_num_threads(1)
+        with tempfile.TemporaryDirectory() as d:
+            strat = {"name": "add", "rounds": 3, "theta_t_s": 0.5, "epsilon_s": 5.0,
+                     "prior_times_s": [1.0, 50.0], "prior_compute_s": [0.1, 0.2],
+                     "client": {"lr": 0.05, "batch_size": 16, "local_steps": 3}}
+
+            async def scenario(shards):
+                cfg = {"seed": 0, "model": "mcmahan_cnn", "min_clients": 2, "out_dir": d, "strategy": strat,
+                       "max_wall_s": 60}
+                srv = Server(cfg, build_strategy(strat), evaluator, d)
+                st = asyncio.ensure_future(serve_tcp(srv, "127.0.0.1", 17971, grace_s=0.2))
+                await asyncio.sleep(0.2)
+                cl = [asyncio.ensure_future(run_client("127.0.0.1:17971", i, shards[i], "mcmahan_cnn",
+                                                       train_fn=slow(0.3))) for i in (0, 1)]
+                summary = await asyncio.wait_for(st, 60)
+                await asyncio.wait_for(asyncio.gather(*cl), 10)
+                return summary
+
+            summary = asyncio.run(scenario(make_shards(d, 2)))
+            ev = events(d)
+        est = [e for e in ev if e["ev"] == "add_probe" and e.get("estimate_s") is not None]
+        self.assertTrue(est, ev)
+        # c1 (prior 50 s, never trained) is probed first: compute from the calibration prior;
+        # the fresh estimate (~0.5 s) replaces the stale prior, so c1 is selected afterwards
+        self.assertEqual((est[0]["cid"], est[0]["compute_src"]), (1, "prior"))
+        self.assertTrue(all(e["compute_src"] == "measured" for e in est if e["cid"] == 0))
+        sel1 = [e for e in ev if e["ev"] == "add_deadline" and 1 in e["selected"]]
+        self.assertTrue(sel1 and sel1[0]["t"] > est[0]["t"])
+        self.assertTrue(all(e["t1_s"] > 0 and e["t0_s"] > 0 for e in est))
+        tr = summary["traffic"]
+        self.assertGreaterEqual(tr["probe_up"], len(est) * 256 * 1024)
+        for cid in (0, 1):
+            n = sum(e["cid"] == cid for e in est)
+            self.assertGreaterEqual(tr["per_client"][str(cid)].get("probe_down", 0), n * 256 * 1024)
+        self.assertEqual(summary["strategy"]["probe_estimates"], len(est))
+
+
 class TestFedAvgPreemptsStale(unittest.IsolatedAsyncioTestCase):
     async def test_expired_task_preempted_on_next_dispatch(self):
         c = {"seed": 0, "model": "mcmahan_cnn", "min_clients": 3,

@@ -3,6 +3,7 @@
 #   then: python3 -m emu.freeze results/batches/final_tuning_async
 name = "final_tuning_async"
 order_seed = 612
+qc_rerun_once = true  # planner, Phase 5.5: a QC-flagged run is rerun once, then kept
 
 [[cells]]
 id = "fedasync_a0.6"

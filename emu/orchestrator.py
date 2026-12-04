@@ -350,6 +350,7 @@ class Run:
         self.manifest["predicted_round"] = pred
         times = [c["total_s"] for c in pred["clients"]]
         strat.setdefault("prior_times_s", times)
+        strat.setdefault("prior_compute_s", [c["compute_s"] for c in pred["clients"]])
         t_fast = min(times)
         if strat.get("theta_t_s", "auto") == "auto":
             strat["theta_t_s"] = round(float(rel.get("theta_rel", 0.4)) * t_fast, 3)

@@ -28,6 +28,11 @@ _U32 = struct.Struct(">I")
 # has arrived for `hb_timeout_s` (pause, blackhole, crash; see fl/server.py, fl/client.py).
 HELLO, TASK, UPDATE, ACK, REJECT, BYE, HEARTBEAT = (
     "HELLO", "TASK", "UPDATE", "ACK", "REJECT", "BYE", "HEARTBEAT")
+# State reporting (Phase 5.5, ADD): the server sends PROBE {probe_id, reply_bytes} with a
+# uint8 payload "p"; the client answers at once with PROBE_REPLY {probe_id, step_s} and a
+# payload of reply_bytes (step_s = its last measured compute time per SGD step, or None).
+# The server times the exchange; probe bytes are counted separately (traffic probe_down/up).
+PROBE, PROBE_REPLY = "PROBE", "PROBE_REPLY"
 CHUNK = 256 * 1024  # receive granularity: liveness is tracked per chunk, not per frame
 
 Tensors = Mapping[str, np.ndarray]

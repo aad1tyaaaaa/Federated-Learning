@@ -90,6 +90,7 @@ class Client:
         self.current_task: int | None = None      # task being trained
         self.abort = threading.Event()             # set to preempt the current training
         self.skip: set = set()                     # queued task ids that were preempted
+        self.last_step_s = None                    # last measured compute time per SGD step (probes)
         self.state_path = os.path.join(state_dir, f"client_{cid}_ci.npz") if state_dir else None
         self.ci = self._load_state()
 
@@ -161,6 +162,8 @@ class Client:
             stats = await asyncio.to_thread(self.train_fn, *args)
             t1 = time.time()
             self.current_task = None
+            if stats.get("n_steps") and stats.get("t_train_s") and not stats.get("aborted"):
+                self.last_step_s = float(stats["t_train_s"]) / int(stats["n_steps"])
             if stats.get("aborted"):
                 log(ev="training_aborted", task=header["task_id"], n_steps=stats.get("n_steps"))
                 continue
@@ -233,6 +236,11 @@ class Client:
                     self.queue.put_nowait((header, tensors, time.time()))
                     log(ev="task_received", task=header["task_id"], round=header["round"],
                         version=header["version"], queued=self.queue.qsize())
+                elif kind == P.PROBE:
+                    # state report: answer at once (link timing), with the last measured step time
+                    asyncio.ensure_future(self._send(
+                        {"type": P.PROBE_REPLY, "probe_id": header.get("probe_id"), "step_s": self.last_step_s},
+                        {"p": np.zeros(int(header.get("reply_bytes", 0)), np.uint8)} if header.get("reply_bytes") else None))
                 elif kind in (P.ACK, P.REJECT):
                     if self.outbox is not None and self.outbox["header"]["task_id"] == header.get("task_id"):
                         if kind == P.ACK and self.outbox.get("pending_state") is not None:

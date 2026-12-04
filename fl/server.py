@@ -105,6 +105,10 @@ class Server:
         self.bytes_recv = 0
         self.bytes_extra_sent = 0   # raw bytes of extra tensors (method state), also in bytes_*
         self.bytes_extra_recv = 0
+        self.bytes_probe_sent = 0   # state-report probes (PROBE / PROBE_REPLY), also in bytes_*
+        self.bytes_probe_recv = 0
+        self._probes: dict[int, dict] = {}
+        self._next_probe = 0
         self.traffic: dict = collections.defaultdict(lambda: collections.Counter())
         self.accepted_by_client: collections.Counter = collections.Counter()
         self.evaluator = evaluator
@@ -274,6 +278,8 @@ class Server:
                 self.log("task_cancelled", cid=cid, task=task.task_id, round=task.round, reason=reason)
                 self.counters["cancelled"] += 1
                 self.strategy.on_task_cancelled(self, task)
+        for pid in [k for k, p in self._probes.items() if p["cid"] == cid]:
+            del self._probes[pid]                       # never answered on this connection
         self.strategy.on_client_left(self, cid)
 
     def on_message(self, cid: int, header: dict, tensors: dict, nbytes: int, token: object) -> None:
@@ -285,8 +291,39 @@ class Server:
         kind = header.get("type")
         if kind == P.UPDATE:
             self.on_update(cid, header, tensors, nbytes)
+        elif kind == P.PROBE_REPLY:
+            self.on_probe_reply(cid, header, nbytes)
         elif kind != P.HEARTBEAT:
             self.log("unexpected_message", cid=cid, type=kind)
+
+    # ---- state-report probes (ADD, Phase 5.5) -----------------------------------------------
+    def probe(self, cid: int, nbytes: int, reply_bytes: int, **info) -> Optional[int]:
+        """Send a timed probe: nbytes down, reply_bytes back. The strategy's on_probe_reply gets
+        the elapsed time (send start -> reply fully received). Returns the probe id."""
+        conn = self.clients.get(cid)
+        if conn is None or not conn.connected or self.stop_reason is not None:
+            return None
+        pid = self._next_probe
+        self._next_probe += 1
+        self._probes[pid] = {"probe_id": pid, "cid": cid, "sent_at": self.now(), "nbytes": int(nbytes),
+                             "reply_bytes": int(reply_bytes), **info}
+        header = {"type": P.PROBE, "probe_id": pid, "reply_bytes": int(reply_bytes)}
+        tensors = {"p": np.zeros(int(nbytes), np.uint8)} if nbytes else None
+        self.counters["probes_sent"] += 1
+        asyncio.ensure_future(self._send(cid, header, tensors, probe=True))
+        return pid
+
+    def on_probe_reply(self, cid: int, header: dict, nbytes: int) -> None:
+        self.bytes_probe_recv += nbytes
+        self.traffic[cid]["probe_up"] += nbytes
+        p = self._probes.pop(header.get("probe_id"), None)
+        if p is None or p["cid"] != cid:
+            self.log("probe_unknown", cid=cid, probe=header.get("probe_id"))
+            return
+        self.counters["probes_answered"] += 1
+        p["elapsed_s"] = self.now() - p["sent_at"]
+        p["step_s"] = header.get("step_s")
+        self.strategy.on_probe_reply(self, cid, p)
 
     def check_tensors(self, tensors: dict, extras: Optional[dict] = None) -> Optional[str]:
         """Update tensors must match the global model exactly: names, shapes, dtypes, finite.
@@ -462,6 +499,7 @@ class Server:
                    "bytes_recv": self.bytes_recv, "model_bytes": self.model_bytes,
                    "traffic": {"bytes_down": self.bytes_sent, "bytes_up": self.bytes_recv,
                                "extra_down": self.bytes_extra_sent, "extra_up": self.bytes_extra_recv,
+                               "probe_down": self.bytes_probe_sent, "probe_up": self.bytes_probe_recv,
                                "per_client": {str(c): dict(v) for c, v in sorted(self.traffic.items())}},
                    "metrics": {"time_budget_s": budget,
                                "acc_time_area": metrics.acc_time_area(rows, budget),
@@ -488,7 +526,7 @@ class Server:
         return summary
 
     # ---- internals -------------------------------------------------------------------------------
-    async def _send(self, cid: int, header: dict, tensors=None) -> bool:
+    async def _send(self, cid: int, header: dict, tensors=None, probe: bool = False) -> bool:
         conn = self.clients.get(cid)
         if conn is None or not conn.connected:
             return False
@@ -499,6 +537,9 @@ class Server:
                 n = await conn.send(header, tensors)
             self.bytes_sent += n
             self.traffic[cid]["down"] += n
+            if probe:
+                self.bytes_probe_sent += n
+                self.traffic[cid]["probe_down"] += n
             return True
         except (ConnectionError, OSError) as e:
             self.on_disconnect(cid, conn.token, reason=f"send_error:{type(e).__name__}")

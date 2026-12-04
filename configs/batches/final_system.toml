@@ -5,6 +5,7 @@
 # dynamicity block (identical config and budget rule; not run twice).
 name = "final_system"
 order_seed = 602
+qc_rerun_once = true  # planner, Phase 5.5: a QC-flagged run is rerun once, then kept
 
 [[cells]]
 id = "fedavg_homogeneous"

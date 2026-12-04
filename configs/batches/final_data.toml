@@ -4,6 +4,7 @@
 # homogeneous/stable/K=100 on the host (emu/runlength.budget).
 name = "final_data"
 order_seed = 601
+qc_rerun_once = true  # planner, Phase 5.5: a QC-flagged run is rerun once, then kept
 
 [[cells]]
 id = "fedavg_a100"

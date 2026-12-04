@@ -5,6 +5,7 @@
 # mild/stable/K=25, at least 480 s so the harsh preset's outages (150/270/420 s) fall inside.
 name = "final_dynamicity"
 order_seed = 603
+qc_rerun_once = true  # planner, Phase 5.5: a QC-flagged run is rerun once, then kept
 
 [[cells]]
 id = "safa_stable"

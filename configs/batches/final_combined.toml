@@ -4,6 +4,7 @@
 # FedProx uses the mu frozen at K = 100 (the only tuned mu); noted as a caveat.
 name = "final_combined"
 order_seed = 604
+qc_rerun_once = true  # planner, Phase 5.5: a QC-flagged run is rerun once, then kept
 
 [[cells]]
 id = "fedavg"

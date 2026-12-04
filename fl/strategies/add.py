@@ -55,9 +55,29 @@ Mapping onto what our server can measure (Phase 5; the server cannot query FLOPS
     FedAvg's preemption of stale tasks is therefore not used by ADD (preempt_stale = False).
   * Available set A = the connected clients at the round start (an outage = out of
     coverage) that are not busy with an expired task. If none is available, the round
-    waits (round_wait) and retries every 0.5 s. Unselected clients get no fresh measurement: their estimate stays at their
-    last observations (the paper's MDs report fresh state every round; we cannot see
-    a channel that recovered without a task). Documented as a limitation.
+    waits (round_wait) and retries every 0.5 s.
+  * State reporting (Phase 5.5, planner decision 1a). In the paper every MD reports p_i and
+    q_i every round, so the server has a current T_i for ALL MDs. Here, at every round
+    start, each available client that was NOT selected (idle) runs a probe with the server
+    (srv.probe, PROBE / PROBE_REPLY in fl/protocol.py), probe_delay_s (0.2 s) after the
+    round's task sends (so their serialisation on the server is not timed), in two timed
+    exchanges:
+      t0 = an empty probe (0 bytes each way: latency + framing),
+      t1 = probe_bytes (default 256 KiB) down + probe_bytes back.
+    The link part of T_i is scaled to the task's sizes,
+        T_link = t0 + max(t1 - t0, 0) * (S_down + S_up) / (2 probe_bytes),
+    and the compute part is K x the client's last measured time per SGD step (it reports it
+    in the reply; from its last trained task), or the calibration prior (`prior_compute_s`,
+    from emu/runlength: K t_i) when it has not trained yet:
+        T_i(probe) = T_link + K step_s + probe_overhead_s (0.1 s, emu/runlength OVERHEAD_S).
+    The probe estimate is one more observation in the client's history (the median of the
+    last 3 observations, measured turnarounds and probe estimates alike, is T_i), so an
+    unselected client is refreshed within two rounds and a single probe in a bad
+    Gilbert-Elliott state is damped like a single slow task. Probe bytes are counted
+    separately (summary traffic probe_down / probe_up; also in bytes_down/up and so in
+    MB-to-target). Diagnostics: for every accepted update of a client that was probed,
+    `add_probe_check` logs measured turnaround / latest probe estimate (describe():
+    median ratio). `state_report = false` restores the Phase 5 behaviour.
   * Deadline D is measured from each task's dispatch (the server's task deadline);
     a late update is rejected as "late" (logged), as in FedCS.
   * theta_T and epsilon in seconds (`theta_t_s`, `epsilon_s`). For portability across hosts
@@ -119,6 +139,18 @@ class ADD(FedAvg):
         self.last: dict = {}
         self.n_profiling = 0
         self.busy: dict[int, Task] = {}   # cid -> expired task whose late update has not arrived
+        self.state_report = bool(params.get("state_report", True))
+        self.probe_bytes = int(params.get("probe_bytes", 256 * 1024))
+        self.probe_overhead = float(params.get("probe_overhead_s", 0.1))
+        self.probe_delay = float(params.get("probe_delay_s", 0.2))
+        pc = params.get("prior_compute_s") or {}
+        if isinstance(pc, list):
+            pc = {i: v for i, v in enumerate(pc)}
+        self.prior_compute = {int(k): float(v) for k, v in pc.items() if v is not None}
+        self.probing: dict[int, dict] = {}      # cid -> {"t0": ...} while a probe is in flight
+        self.last_probe: dict[int, float] = {}  # cid -> latest probe estimate
+        self.probe_ratios: list[float] = []     # measured turnaround / latest probe estimate
+        self.n_probe_estimates = 0
 
     def estimate(self, cid: int) -> Optional[float]:
         h = self.hist.get(cid)
@@ -139,13 +171,64 @@ class ADD(FedAvg):
         self.last = {"deadline_s": round(d, 3), "t_star_s": round(t_star, 3), "selected": sorted(sel),
                      "estimates": {str(c): round(v, 3) for c, v in sorted(est.items())}}
         srv.log("add_deadline", round=self.round, **self.last)
+        if self.state_report:
+            idle = [c for c in avail if c not in sel and c not in self.probing]
+            for c in idle:
+                self.probing[c] = {}
+            if idle:   # after the round's task sends, so the timing excludes their serialisation
+                srv.call_later(self.probe_delay, lambda: [self.start_probe(srv, c) for c in idle])
         return sorted(sel)
+
+    # ---- state reporting (probes) ---------------------------------------------------------
+    def start_probe(self, srv, cid: int) -> None:
+        if cid not in self.probing:          # left meanwhile
+            return
+        if srv.probe(cid, 0, 0, phase=0, round=self.round) is None:
+            self.probing.pop(cid, None)
+
+    def on_probe_reply(self, srv, cid: int, probe: dict) -> None:
+        st = self.probing.get(cid)
+        if st is None:
+            return
+        if probe.get("phase") == 0:
+            st["t0"] = probe["elapsed_s"]
+            if srv.probe(cid, self.probe_bytes, self.probe_bytes, phase=1, round=probe.get("round")) is None:
+                self.probing.pop(cid, None)
+            return
+        del self.probing[cid]
+        t0, t1 = st.get("t0", 0.0), probe["elapsed_s"]
+        s_down = srv.model_bytes + self.extra_bytes(srv)
+        link = t0 + max(t1 - t0, 0.0) * (s_down + srv.model_bytes) / (2 * self.probe_bytes)
+        k = self.local.get("local_steps")
+        step = probe.get("step_s")
+        if step is not None and k:
+            compute, src = int(k) * float(step), "measured"
+        elif cid in self.prior_compute:
+            compute, src = self.prior_compute[cid], "prior"
+        else:
+            srv.log("add_probe", cid=cid, t0_s=round(t0, 4), t1_s=round(t1, 4), estimate_s=None)
+            return
+        est = link + compute + self.probe_overhead
+        self.observe(cid, est)
+        self.last_probe[cid] = est
+        self.n_probe_estimates += 1
+        srv.log("add_probe", cid=cid, t0_s=round(t0, 4), t1_s=round(t1, 4), link_s=round(link, 3),
+                compute_s=round(compute, 3), compute_src=src, estimate_s=round(est, 3))
+
+    def extra_bytes(self, srv) -> int:
+        return 0   # ADD sends the model only
+
 
     def observe(self, cid: int, t: float) -> None:
         self.hist[cid].append(float(t))
 
     def on_update(self, srv, upd: Update) -> None:
-        self.observe(upd.cid, upd.received_at - upd.task.sent_at)
+        t = upd.received_at - upd.task.sent_at
+        if upd.cid in self.last_probe:
+            r = t / self.last_probe.pop(upd.cid)
+            self.probe_ratios.append(r)
+            srv.log("add_probe_check", cid=upd.cid, turnaround_s=round(t, 3), ratio=round(r, 3))
+        self.observe(upd.cid, t)
         super().on_update(srv, upd)
 
     def on_task_expired(self, srv, task: Task) -> None:
@@ -161,6 +244,7 @@ class ADD(FedAvg):
                         t_s=round(received_at - task.sent_at, 3))
 
     def on_client_left(self, srv, cid: int) -> None:
+        self.probing.pop(cid, None)
         t = self.busy.pop(cid, None)
         if t is not None and t.deadline_at is not None:
             self.observe(cid, t.deadline_at - t.sent_at)              # lower bound (censored)
@@ -185,4 +269,8 @@ class ADD(FedAvg):
     def describe(self) -> dict:
         d = super().describe()
         d["profiling_rounds"] = self.n_profiling
+        d["probe_estimates"] = self.n_probe_estimates
+        d["probe_ratio_median"] = (round(statistics.median(self.probe_ratios), 3)
+                                   if self.probe_ratios else None)
+        d["probe_ratio_n"] = len(self.probe_ratios)
         return d

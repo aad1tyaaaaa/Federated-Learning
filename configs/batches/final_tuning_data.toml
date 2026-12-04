@@ -3,6 +3,7 @@
 #   then: python3 -m emu.freeze results/batches/final_tuning_data
 name = "final_tuning_data"
 order_seed = 611
+qc_rerun_once = true  # planner, Phase 5.5: a QC-flagged run is rerun once, then kept
 
 [[cells]]
 id = "fedprox_mu0.001"
