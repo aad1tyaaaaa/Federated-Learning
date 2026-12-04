@@ -1,0 +1,121 @@
+# Phase 4 (4g) DEV comparison (dev laptop; NOT for the report): system heterogeneity.
+# stable links, alpha 0.5, K = 25, 600 s budget, seed 0, eval on val (every >= 10 s, all arms).
+# System presets mild (1:1:2:4) and severe (1:2:4:8); methods fedavg (3x timeout),
+# fedavg_wait (no timeout), fedasync and fedbuff (frozen from p4_tuning), fedat (optional).
+#   sg docker -c 'python3 -m emu.batch configs/batches/p4_dev_compare.toml --accept-warnings'
+name = "p4_dev"
+order_seed = 41
+
+[[cells]]
+id = "fedavg_mild"
+config = "configs/p4/sync.toml"
+seeds = [0]
+group = "mild"
+[cells.set]
+"label" = "DEV"
+"scenario.system" = "mild"
+
+[[cells]]
+id = "fedavg_wait_mild"
+config = "configs/p4/sync.toml"
+seeds = [0]
+group = "mild"
+[cells.set]
+"label" = "DEV"
+"scenario.system" = "mild"
+"strategy.name" = "fedavg_wait"
+"strategy.round_timeout_s" = "none"
+
+[[cells]]
+id = "fedasync_mild"
+config = "configs/p4/async.toml"
+seeds = [0]
+group = "mild"
+[cells.set]
+"label" = "DEV"
+"scenario.system" = "mild"
+"strategy.name" = "fedasync"
+"strategy.alpha" = "@frozen:fedasync.alpha"
+"strategy.staleness_fn" = "@frozen:fedasync.staleness_fn"
+"strategy.p" = "@frozen:fedasync.p"
+"strategy.rho" = "@frozen:fedasync.rho"
+
+[[cells]]
+id = "fedbuff_mild"
+config = "configs/p4/async.toml"
+seeds = [0]
+group = "mild"
+[cells.set]
+"label" = "DEV"
+"scenario.system" = "mild"
+"strategy.name" = "fedbuff"
+"strategy.buffer_size" = "@frozen:fedbuff.buffer_size"
+"strategy.server_lr" = "@frozen:fedbuff.server_lr"
+
+[[cells]]
+id = "fedat_mild"
+config = "configs/p4/async.toml"
+seeds = [0]
+group = "mild"
+[cells.set]
+"label" = "DEV"
+"scenario.system" = "mild"
+"strategy.name" = "fedat"
+"strategy.n_tiers" = 2
+
+[[cells]]
+id = "fedavg_severe"
+config = "configs/p4/sync.toml"
+seeds = [0]
+group = "severe"
+[cells.set]
+"label" = "DEV"
+"scenario.system" = "severe"
+
+[[cells]]
+id = "fedavg_wait_severe"
+config = "configs/p4/sync.toml"
+seeds = [0]
+group = "severe"
+[cells.set]
+"label" = "DEV"
+"scenario.system" = "severe"
+"strategy.name" = "fedavg_wait"
+"strategy.round_timeout_s" = "none"
+
+[[cells]]
+id = "fedasync_severe"
+config = "configs/p4/async.toml"
+seeds = [0]
+group = "severe"
+[cells.set]
+"label" = "DEV"
+"scenario.system" = "severe"
+"strategy.name" = "fedasync"
+"strategy.alpha" = "@frozen:fedasync.alpha"
+"strategy.staleness_fn" = "@frozen:fedasync.staleness_fn"
+"strategy.p" = "@frozen:fedasync.p"
+"strategy.rho" = "@frozen:fedasync.rho"
+
+[[cells]]
+id = "fedbuff_severe"
+config = "configs/p4/async.toml"
+seeds = [0]
+group = "severe"
+[cells.set]
+"label" = "DEV"
+"scenario.system" = "severe"
+"strategy.name" = "fedbuff"
+"strategy.buffer_size" = "@frozen:fedbuff.buffer_size"
+"strategy.server_lr" = "@frozen:fedbuff.server_lr"
+
+[[cells]]
+id = "fedat_severe"
+config = "configs/p4/async.toml"
+seeds = [0]
+group = "severe"
+[cells.set]
+"label" = "DEV"
+"scenario.system" = "severe"
+"strategy.name" = "fedat"
+"strategy.n_tiers" = 2

@@ -1,0 +1,37 @@
+# Phase 4 base for the asynchronous arms (fedasync, fedbuff): same scenario, budget, eval and
+# local work as configs/p4/sync.toml; no rounds / round timeout (asynchronous).
+name = "p4"
+seed = 0
+model = "mcmahan_cnn"
+image = "fl6g-torch:p1"
+label = "TUNING"
+
+[scenario]
+network = "stable"
+system = "severe"
+alpha = 0.5
+
+[data]
+val_size = 5000
+split_seed = 0
+
+[server]
+memory = "1g"
+threads = 2
+eval_set = "val"
+eval_min_interval_s = 10
+max_wall_s = 600
+time_budget_s = 600
+target_accuracy = 0.70
+port = 7000
+
+[strategy]
+name = "fedasync"   # method parameters are set per cell (configs/batches/p4_*.toml)
+
+[strategy.client]
+lr = 0.05
+batch_size = 32
+local_steps = 25
+
+[client_defaults]
+memory = "768m"
