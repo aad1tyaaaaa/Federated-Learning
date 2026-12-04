@@ -61,7 +61,7 @@ from types import SimpleNamespace
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FIELDS = ["cell", "group", "seed", "attempt", "status", "run_id", "label", "strategy", "eval_set",
           "final_val_acc", "final_test_acc", "acc_time_area", "time_budget_s", "time_to_target_s",
-          "wall_s", "stop_reason", "versions", "accepted", "bytes_down_mb", "bytes_up_mb",
+          "mb_to_target", "wall_s", "stop_reason", "versions", "accepted", "bytes_down_mb", "bytes_up_mb",
           "extra_down_mb", "extra_up_mb", "accepted_by_client", "staleness_mean", "staleness_p95",
           "staleness_max", "host_cpu_other", "slow_rounds", "qc", "started", "finished", "error"]
 SLOW_FACTOR = 1.07
@@ -82,6 +82,8 @@ def qc(run_id: str, slow_pct: float = 10.0) -> dict:
             evs = [json.loads(l) for l in f if '"ev": "commit"' in l or '"ev": "update_accepted"' in l]
     except OSError:
         return {}
+    if dynamic_run(run_id):
+        return qc_compute(evs, slow_pct)
     rs = [e.get("round_s") for e in evs if e["ev"] == "commit"]
     rs = [r for r in rs[1:] if r]  # the first round includes start-up
     unit = "rounds"
@@ -109,6 +111,51 @@ def qc(run_id: str, slow_pct: float = 10.0) -> dict:
         what += " (" + " ".join(f"c{c}:{n}" for c, n in by_client.items() if n) + ")"
     return {"slow_rounds": f"{slow}/{len(rs)}" + ("" if unit == "rounds" else " tasks"),
             "qc": (f"host-disturbed: {slow}/{len(rs)} {unit} > {factor}x {what}" if pct > slow_pct else "ok")}
+
+
+DYNAMIC_ROUND_METHODS = {"safa", "add"}
+
+
+def dynamic_run(run_id: str) -> bool:
+    """Round/task times vary by design: network dynamics (moderate/harsh links, outages)
+    or methods whose round length changes every round (SAFA's quota/T_lim, ADD's deadline)."""
+    try:
+        with open(os.path.join(REPO, "results", run_id, "manifest.json")) as f:
+            man = json.load(f)
+    except (OSError, ValueError):
+        return False
+    sc = man.get("scenario") or {}
+    try:
+        with open(os.path.join(REPO, "results", run_id, "summary.json")) as f:
+            strat = (json.load(f).get("strategy") or {}).get("name")
+    except (OSError, ValueError):
+        strat = None
+    return sc.get("network", "stable") != "stable" or strat in DYNAMIC_ROUND_METHODS
+
+
+def qc_compute(evs: list, slow_pct: float) -> dict:
+    """Phase 5 QC for dynamic runs: per accepted task, compute time per local step (client
+    side, excludes the network and any waiting) divided by that client's own p25; flagged
+    when > slow_pct % exceed SLOW_FACTOR_TASK. Host interference slows computation; link
+    dynamics and round rules do not."""
+    per: dict = {}
+    for e in evs:
+        if e["ev"] == "update_accepted" and e.get("compute_s") and e.get("n_steps"):
+            per.setdefault(e["cid"], []).append(float(e["compute_s"]) / int(e["n_steps"]))
+    rs, by_client = [], {}
+    for c, v in sorted(per.items()):
+        v = v[1:]
+        if len(v) >= 4:
+            ref = sorted(v)[len(v) // 4]
+            rs += [x / ref for x in v]
+            by_client[c] = sum(x / ref > SLOW_FACTOR_TASK for x in v)
+    if len(rs) < 5:
+        return {}
+    slow = sum(r > SLOW_FACTOR_TASK for r in rs)
+    pct = 100.0 * slow / len(rs)
+    what = "per-client p25 compute/step (" + " ".join(f"c{c}:{n}" for c, n in by_client.items() if n) + ")"
+    return {"slow_rounds": f"{slow}/{len(rs)} tasks (compute)",
+            "qc": (f"host-disturbed: {slow}/{len(rs)} tasks > {SLOW_FACTOR_TASK}x {what}" if pct > slow_pct else "ok")}
 
 
 def set_path(cfg: dict, dotted: str, value) -> None:
@@ -193,6 +240,8 @@ def summarize(run_id: str) -> dict:
             "final_val_acc": acc if es == "val" else "", "final_test_acc": acc if es == "test" else "",
             "acc_time_area": m.get("acc_time_area"), "time_budget_s": m.get("time_budget_s"),
             "time_to_target_s": ("censored" if tt.get("censored") else tt.get("t_s")) if tt.get("target") else "",
+            "mb_to_target": ("censored" if (m.get("mb_to_target") or {}).get("censored")
+                             else (m.get("mb_to_target") or {}).get("mb", "")) if tt.get("target") else "",
             "wall_s": s.get("t_end_s"), "stop_reason": s.get("stop_reason"), "versions": s.get("versions"),
             "accepted": (s.get("counters") or {}).get("accepted"),
             "bytes_down_mb": round(tr.get("bytes_down", s.get("bytes_sent", 0)) / 1e6, 1),
@@ -256,14 +305,15 @@ def report(batch: dict, out_dir: str, rows: list[dict]) -> str:
         rs = sorted(groups[g], key=lambda r: (r["cell"], int(r["seed"])))
         es = rs[0]["eval_set"]
         L += [f"## {g or 'all'}", "",
-              f"| cell | seed | area | final {es} acc | time to target (s) | versions | accepted | "
+              f"| cell | seed | area | final {es} acc | time to target (s) | MB to target | versions | accepted | "
               "accepted per client | staleness mean/p95/max | "
               "MB down (extras) | MB up (extras) | wall s | QC | run |",
-              "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+              "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
         for r in rs:
             acc = r["final_val_acc"] or r["final_test_acc"]
             area = f"{float(r['acc_time_area']):.4f}" if r["acc_time_area"] else ""
             L.append(f"| {r['cell']} | {r['seed']} | {area} | {float(acc):.4f} | {r['time_to_target_s']} | "
+                     f"{r.get('mb_to_target', '')} | "
                      f"{r['versions']} | {r['accepted']} | {r.get('accepted_by_client', '')} | "
                      f"{r.get('staleness_mean', '')}/{r.get('staleness_p95', '')}/{r.get('staleness_max', '')} | "
                      f"{r['bytes_down_mb']} ({r['extra_down_mb']}) | "
@@ -271,7 +321,8 @@ def report(batch: dict, out_dir: str, rows: list[dict]) -> str:
         L.append("")
         png = f"plot_{g or 'all'}.png".replace(" ", "_")
         plots.append((png, rs, g, es))
-        L += [f"![{g}]({png})", ""]
+        L += [f"![{g}]({png})", "", f"Accuracy vs cumulative traffic (MB down + up, all clients):", "",
+              f"![{g} MB]({png[:-4]}_mb.png)", ""]
     out = os.path.join(out_dir, "report.md")
     with open(out, "w") as f:
         f.write("\n".join(L) + "\n")
@@ -280,15 +331,15 @@ def report(batch: dict, out_dir: str, rows: list[dict]) -> str:
         runs = [f"/results/{r['run_id']}" for r in rs]
         labels = ",".join(f"{r['cell']} s{r['seed']}" for r in rs)
         budget = rs[0]["time_budget_s"]
-        cmd = ["docker", "run", "--rm", "-v", f"{REPO}:/app:ro", "-v", f"{REPO}/results:/results",
-               "-w", "/app", image, "python", "-m", "fl.plot", *runs, "--labels", labels,
-               "--out", f"/results/batches/{batch['name']}/{png}",
-               "--title", f"{batch['name']} {g}".strip(), "--ylabel", f"accuracy ({es})"]
-        if budget:
-            cmd += ["--budget", str(budget)]
-        r = subprocess.run(cmd, capture_output=True, text=True)
-        if r.returncode != 0:
-            print(f"plot {png} failed: {r.stderr[-300:]}", flush=True)
+        base = ["docker", "run", "--rm", "-v", f"{REPO}:/app:ro", "-v", f"{REPO}/results:/results",
+                "-w", "/app", image, "python", "-m", "fl.plot", *runs, "--labels", labels,
+                "--title", f"{batch['name']} {g}".strip(), "--ylabel", f"accuracy ({es})"]
+        cmd = base + ["--out", f"/results/batches/{batch['name']}/{png}"] + (["--budget", str(budget)] if budget else [])
+        cmd_mb = base + ["--out", f"/results/batches/{batch['name']}/{png[:-4]}_mb.png", "--x", "mb"]
+        for c in (cmd, cmd_mb):
+            r = subprocess.run(c, capture_output=True, text=True)
+            if r.returncode != 0:
+                print(f"plot {c[-1]} failed: {r.stderr[-300:]}", flush=True)
     return out
 
 

@@ -25,6 +25,10 @@ Engine-specific choices:
     the update's arrival (asyncbase.py). The scale is applied when the update enters the
     buffer.
   * Buffer contents are summed in arrival order (the buffer is defined by arrival).
+  * A task cancelled by a disconnect keeps its x_tau (the last KEEP_CANCELLED such tasks),
+    so a re-sent update after the client reconnects is buffered with its staleness like
+    any other (planner fix, Phase 5); if its x_tau was evicted it is rejected as
+    "base_evicted". Expired/rejected tasks drop x_tau at once.
   * At the end of the run, updates still in a partially filled buffer are discarded
     (logged as buffer_discarded).
   * `max_staleness` (default none): too-stale updates are rejected as "stale" (logged).
@@ -44,6 +48,9 @@ from .asyncbase import AsyncStrategy
 from .base import Task, Update
 
 
+KEEP_CANCELLED = 8
+
+
 def staleness_scale(staleness: int) -> float:
     return 1.0 / math.sqrt(1.0 + int(staleness))
 
@@ -60,15 +67,26 @@ class FedBuff(AsyncStrategy):
         self.base: dict[int, "OrderedDict[str, np.ndarray]"] = {}   # task_id -> x_tau
         self.buffer: "OrderedDict[str, np.ndarray] | None" = None
         self.members: list[dict] = []
+        self.kept: list[int] = []   # cancelled task ids whose x_tau is kept for a re-send
 
     def on_dispatched(self, srv, task: Task) -> None:
         self.base[task.task_id] = srv.weights   # global weights are replaced, never mutated
 
     def on_task_dropped(self, srv, task: Task) -> None:
+        if task.state == "cancelled" and task.task_id in self.base:
+            self.kept.append(task.task_id)
+            while len(self.kept) > KEEP_CANCELLED:
+                self.base.pop(self.kept.pop(0), None)
+            return
         self.base.pop(task.task_id, None)
+
+    def judge_resend(self, srv, task: Task):
+        return None if task.task_id in self.base else "base_evicted"
 
     def apply(self, srv, upd: Update, staleness: int) -> None:
         x_tau = self.base.pop(upd.task.task_id)
+        if upd.task.task_id in self.kept:
+            self.kept.remove(upd.task.task_id)
         s = staleness_scale(staleness)
         if self.buffer is None:
             self.buffer = OrderedDict((k, np.zeros(v.shape, np.float64)) for k, v in srv.weights.items())

@@ -31,6 +31,9 @@ def local_train(model: torch.nn.Module, x: np.ndarray, y: np.ndarray, cfg: dict,
       time_budget_s  partial work (FedProx's gamma-inexact solutions): stop before the next
                      step once this much training time has passed; at least one step is done.
                      n_steps reports the steps actually done.
+      _stop          (client-local, not from the wire) a threading.Event: when set, training
+                     stops before the next step and the result says aborted=True (SAFA's
+                     forced synchronisation of a deprecated client: fl/strategies/safa.py).
     ctx["correction"] SCAFFOLD (Karimireddy et al. 2020): {param: c - c_i}; each step uses
                      g(y) - c_i + c, i.e. this tensor is added to the gradient.
     Determinism: batch order is drawn from `seed`, which the server derives from
@@ -56,12 +59,16 @@ def local_train(model: torch.nn.Module, x: np.ndarray, y: np.ndarray, cfg: dict,
         names = [k for k, p in model.named_parameters() if p.requires_grad]
         corr = [torch.from_numpy(np.asarray(ctx["correction"][k], dtype=np.float32)) for k in names]
     budget = cfg.get("time_budget_s")
+    stop = cfg.get("_stop")
     steps, loss_sum, t0 = 0, 0.0, time.perf_counter()
-    stopped_early = False
+    stopped_early = aborted = False
     while steps < total and not stopped_early:
         perm = rng.permutation(n)
         for i in range(0, n, b):
             if steps >= total:
+                break
+            if stop is not None and stop.is_set():
+                aborted = stopped_early = True
                 break
             if budget is not None and steps > 0 and time.perf_counter() - t0 >= float(budget):
                 stopped_early = True
@@ -83,6 +90,8 @@ def local_train(model: torch.nn.Module, x: np.ndarray, y: np.ndarray, cfg: dict,
            "t_train_s": time.perf_counter() - t0}
     if budget is not None:
         out["stopped_early"] = stopped_early
+    if aborted:
+        out["aborted"] = True
     return out
 
 

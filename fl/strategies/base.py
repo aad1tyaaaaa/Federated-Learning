@@ -14,6 +14,8 @@ Server API available to strategies (see fl/server.py):
     srv.rng                        numpy Generator seeded from the run seed
     srv.dispatch(cid, cfg, round_, deadline_s=None) -> Task
     srv.expire(task_id)            expire an outstanding task now (its late update is rejected)
+    srv.cancel(task_id, reason)    cancel an outstanding task (e.g. SAFA's forced sync of a
+                                   deprecated client); a re-sent update goes to judge_resend
     srv.commit(weights, info)      install new global weights (version += 1, logged, and
                                    evaluated per the server's eval cadence)
     srv.call_later(delay_s, fn)    timer
@@ -23,10 +25,15 @@ Server API available to strategies (see fl/server.py):
 The server checks every update before the strategy sees it, and rejects these:
     unknown_task, wrong_client,
     duplicate        task already answered (accepted or rejected),
-    late             task expired, or arrived after its deadline, or was cancelled while
-                     the global model has not moved on,
-    stale            task was cancelled (client disconnected) and the global model has
-                     moved on since the task's base version,
+    late             task expired, or arrived after its deadline,
+    (cancelled)      a re-sent update of a task the server cancelled (the client
+                     disconnected, e.g. an outage, and re-sends its finished update after
+                     reconnecting; or the strategy itself cancelled the task) is judged by
+                     Strategy.judge_resend(srv, task) (planner fix, Phase 5). The default,
+                     used by the synchronous methods, rejects it: "stale" if the global
+                     model has moved on since the task's base version, else "late".
+                     Asynchronous methods and SAFA accept it subject to their own
+                     staleness rules (Strategy.validate still runs afterwards).
     version_mismatch the update claims another base version than its task,
     bad_shape / bad_dtype / non_finite   tensors don't match the global model (names,
                      shapes, dtypes) or contain NaN/inf.
@@ -64,6 +71,7 @@ class Task:
     config: dict = field(default_factory=dict)
     k: int = 0                  # how many tasks this client had been sent before this one
     sent_at_unix: float = 0.0
+    cancel_reason: Optional[str] = None   # why the server/strategy cancelled it (hb_timeout, ...)
 
 
 @dataclass
@@ -99,6 +107,12 @@ class Strategy:
     def validate(self, srv, upd: Update) -> Optional[str]:
         """Return a rejection reason, or None to accept."""
         return None
+
+    def judge_resend(self, srv, task: Task) -> Optional[str]:
+        """An update arrived for a task in state "cancelled" (task.cancel_reason says why).
+        Return a rejection reason, or None to judge it like any other update (the tensor
+        checks and validate() still apply). Default (synchronous methods): reject."""
+        return "stale" if srv.version > task.base_version else "late"
 
     def on_update(self, srv, upd: Update) -> None: ...
     def on_task_expired(self, srv, task: Task) -> None: ...

@@ -12,6 +12,10 @@
                      accepted tasks), and that divided by the median of the clients whose
                      target slowdown is 1 (or by the fastest client). A measured covariate:
                      quotas stay fixed from calibration (planner decision, Phase 3).
+  mb_to_target       cumulative traffic (MB = 1e6 bytes, down + up, all clients, incl. method
+                     extras) when the first version with evaluated accuracy >= target was
+                     committed; censored if never reached (planner, Phase 5). Same version as
+                     time_to_target.
   staleness          of accepted updates: global version at acceptance minus the task's base
                      version (0 for every update of a synchronous method). mean / p50 / p95 /
                      max overall and per client (Phase 4).
@@ -48,6 +52,18 @@ def time_to_target(rows: list[dict], target: Optional[float]) -> dict:
             return {"target": target, "t_s": float(r["t_commit_s"]), "version": r.get("version"),
                     "censored": False}
     return {"target": target, "t_s": None, "censored": True}
+
+
+def mb_to_target(rows: list[dict], target: Optional[float]) -> dict:
+    if target is None:
+        return {"target": None, "mb": None, "censored": None}
+    for r in sorted(rows, key=lambda r: float(r["t_commit_s"])):
+        if r.get("accuracy") is not None and float(r["accuracy"]) >= target:
+            if r.get("bytes_down") is None:
+                return {"target": target, "mb": None, "censored": None}
+            mb = (int(r["bytes_down"]) + int(r.get("bytes_up") or 0)) / 1e6
+            return {"target": target, "mb": round(mb, 2), "version": r.get("version"), "censored": False}
+    return {"target": target, "mb": None, "censored": True}
 
 
 def achieved_slowdown(timing_rows: list[dict], target: Optional[dict] = None) -> dict:

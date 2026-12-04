@@ -4,7 +4,9 @@
 
 Outputs in cfg["out_dir"]:
   events.jsonl   every join/leave/dispatch/accept/reject/expire/commit/eval/stop event
-  eval.csv       version, round, t_commit_s, accuracy, loss (t = wall clock since start)
+  eval.csv       version, round, t_commit_s, accuracy, loss, bytes_down, bytes_up
+                 (t = wall clock since start; bytes = cumulative traffic, all clients, incl.
+                 method extras, when that version was committed: accuracy-vs-MB curves)
   summary.json   stop reason, counters, traffic, per-task timing breakdown, final/best accuracy
 
 Clocks. `t` fields are the server's monotonic clock in seconds since the training start.
@@ -113,6 +115,7 @@ class Server:
         self.staleness_rows: list[tuple[int, int]] = []   # (cid, staleness) of accepted updates
         self._evaluated: set[int] = set()
         self._last_commit = (0, None, 0.0)  # version, round, t
+        self._bytes_at: dict[int, tuple[int, int]] = {0: (0, 0)}  # version -> (down, up) at commit
         self.eval_rows: list[dict] = []
         self.timing_rows: list[dict] = []
         self.commit_rows: list[dict] = []
@@ -120,6 +123,7 @@ class Server:
         self._eval_futs: list[asyncio.Future] = []
         self.out_dir = out_dir
         self._events = open(os.path.join(out_dir, "events.jsonl"), "a") if out_dir else None
+        self._mem_events: Optional[list] = None if out_dir else []   # in-memory log (tests)
 
     # ---- strategy-facing API ---------------------------------------------------------------
     def now(self) -> float:
@@ -137,6 +141,8 @@ class Server:
         if self._events:
             self._events.write(json.dumps(rec) + "\n")
             self._events.flush()
+        elif self._mem_events is not None:
+            self._mem_events.append(rec)
 
     def call_later(self, delay_s: float, fn: Callable[[], None]) -> None:
         def guarded():
@@ -176,10 +182,21 @@ class Server:
         self.log("task_expired", cid=task.cid, task=task_id, round=task.round)
         self.strategy.on_task_expired(self, task)
 
+    def cancel(self, task_id: int, reason: str) -> None:
+        """Strategy-initiated cancellation of an outstanding task (logged with the reason).
+        Does not call Strategy.on_task_cancelled: the strategy asked for it."""
+        task = self.tasks.get(task_id)
+        if task is None or task.state != "outstanding":
+            return
+        task.state, task.cancel_reason = "cancelled", reason
+        self.counters["cancelled"] += 1
+        self.log("task_cancelled", cid=task.cid, task=task_id, round=task.round, reason=reason)
+
     def commit(self, weights, info: dict) -> int:
         self.weights = weights
         self.version += 1
         t = self.now()
+        self._bytes_at[self.version] = (self.bytes_sent, self.bytes_recv)
         self.counters["commits"] += 1
         self.log("commit", version=self.version, **info)
         self.commit_rows.append({"version": self.version, "t": t, **info})
@@ -228,7 +245,7 @@ class Server:
                 pass
         self.clients[cid] = Conn(cid, int(header["n_samples"]), send, close, token)
         self.log("join", cid=cid, n_samples=int(header["n_samples"]), rejoin=old is not None,
-                 pending_update=header.get("pending_task"),
+                 pending_update=header.get("pending_task"), training_task=header.get("training_task"),
                  **({"state_hash": header["state_hash"]} if header.get("state_hash") else {}))
         self.strategy.on_hello(self, cid, header)
         self.counters["joins"] += 1
@@ -249,7 +266,7 @@ class Server:
             return
         for task in list(self.tasks.values()):
             if task.cid == cid and task.state == "outstanding":
-                task.state = "cancelled"
+                task.state, task.cancel_reason = "cancelled", reason
                 self.log("task_cancelled", cid=cid, task=task.task_id, round=task.round, reason=reason)
                 self.counters["cancelled"] += 1
                 self.strategy.on_task_cancelled(self, task)
@@ -303,9 +320,10 @@ class Server:
             reason = "duplicate"
         elif task.state == "expired":
             reason = "late"
-        elif task.state == "cancelled":
-            reason = "stale" if self.version > task.base_version else "late"
-        elif task.deadline_at is not None and now > task.deadline_at:
+        elif task.state == "cancelled" and (resend := self.strategy.judge_resend(self, task)) is not None:
+            # a re-sent update of a cancelled task: the strategy decides (planner fix, Phase 5)
+            reason = resend
+        elif task.state != "cancelled" and task.deadline_at is not None and now > task.deadline_at:
             self.expire(task.task_id)
             reason = "late"
         elif header.get("base_version") != task.base_version:
@@ -323,7 +341,9 @@ class Server:
                   "base_version": header.get("base_version"), "version": self.version,
                   "staleness": None if task is None else self.version - task.base_version,
                   "n_steps": header.get("n_steps"), "t_train_s": header.get("t_train_s"),
-                  "train_loss": header.get("train_loss"), "bytes": nbytes, **timing}
+                  "train_loss": header.get("train_loss"), "bytes": nbytes, **timing,
+                  **({"resend_of_cancelled": task.cancel_reason} if task is not None and task.cid == cid
+                     and task.state == "cancelled" else {})}
         if reason is not None:
             if own_outstanding:
                 # R1: the update was thrown away, so the task is over. Tell the strategy,
@@ -336,6 +356,8 @@ class Server:
             if own_outstanding:
                 self.strategy.on_task_cancelled(self, task)
             return
+        if task.state == "cancelled":
+            self.counters["accepted_resend"] += 1
         task.state = "done"
         self.counters["accepted"] += 1
         self.accepted_by_client[cid] += 1
@@ -439,6 +461,7 @@ class Server:
                                "acc_time_area": metrics.acc_time_area(rows, budget),
                                "final_accuracy": accs[-1] if accs else None,
                                "time_to_target": metrics.time_to_target(rows, self.cfg.get("target_accuracy")),
+                               "mb_to_target": metrics.mb_to_target(rows, self.cfg.get("target_accuracy")),
                                "accepted_by_client": {str(c): n for c, n in sorted(self.accepted_by_client.items())},
                                "rejected_by_reason": {k[len("rejected_"):]: v for k, v in sorted(self.counters.items())
                                                       if k.startswith("rejected_")},
@@ -481,7 +504,7 @@ class Server:
             self.bytes_extra_sent += extra_nbytes
             self.traffic[task.cid]["extra_down"] += extra_nbytes
         if not ok and task.state == "outstanding":
-            task.state = "cancelled"
+            task.state, task.cancel_reason = "cancelled", "send_failed"
             self.counters["cancelled"] += 1
             self.log("task_cancelled", cid=task.cid, task=task.task_id, round=task.round, reason="send_failed")
             self.strategy.on_task_cancelled(self, task)
@@ -489,21 +512,24 @@ class Server:
     def _schedule_eval(self, version: int, round_, t: float, weights) -> None:
         self._evaluated.add(version)
         self._last_eval_t = t
+        bd, bu = self._bytes_at.get(version, (self.bytes_sent, self.bytes_recv))
+        traffic = {"bytes_down": bd, "bytes_up": bu}   # cumulative traffic when `version` was committed
         if self.evaluator is None:
-            self.eval_rows.append({"version": version, "round": round_, "t_commit_s": round(t, 4)})
+            self.eval_rows.append({"version": version, "round": round_, "t_commit_s": round(t, 4), **traffic})
             return
         loop = asyncio.get_running_loop()
         fut = loop.run_in_executor(self._eval_pool, self.evaluator, weights)
 
         def done(f, version=version, round_=round_, t=t):
-            row = {"version": version, "round": round_, "t_commit_s": round(t, 4), **f.result()}
+            row = {"version": version, "round": round_, "t_commit_s": round(t, 4), **traffic, **f.result()}
             self.eval_rows.append(row)
             self.log("eval", **row)
             if self.out_dir:
                 path = os.path.join(self.out_dir, "eval.csv")
                 new = not os.path.exists(path)
                 with open(path, "a", newline="") as fh:
-                    w = csv.DictWriter(fh, fieldnames=["version", "round", "t_commit_s", "accuracy", "loss"])
+                    w = csv.DictWriter(fh, fieldnames=["version", "round", "t_commit_s", "accuracy", "loss",
+                                                            "bytes_down", "bytes_up"])
                     if new:
                         w.writeheader()
                     w.writerow({k: row.get(k) for k in w.fieldnames})

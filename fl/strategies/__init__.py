@@ -6,9 +6,12 @@ from .fedbuff import FedBuff
 from .fednova import FedNova
 from .fedprox import FedProx
 from .scaffold import Scaffold
+from .safa import SAFA
+from .add import ADD
 
 REGISTRY = {"fedavg": FedAvg, "fedavg_wait": FedAvgWait, "fedprox": FedProx, "scaffold": Scaffold,
-            "fednova": FedNova, "fedasync": FedAsync, "fedbuff": FedBuff, "fedat": FedAT}
+            "fednova": FedNova, "fedasync": FedAsync, "fedbuff": FedBuff, "fedat": FedAT,
+            "safa": SAFA, "add": ADD}
 
 
 def build_strategy(params: dict) -> Strategy:

@@ -30,7 +30,16 @@ Engine-specific choices:
     fast tier's rounds until then start from w^0. Kept as in the paper.
   * lambda (`lam`, the paper's local constraint parameter) default 0.4, the value reported
     in the paper's experiments (from the part of the text not verified verbatim; flagged in
-    PROGRESS.md). It reuses the FedProx proximal code path (fl/train.py). Not tuned here.
+    PROGRESS.md). It reuses the FedProx proximal code path (fl/train.py). Planner decision
+    (Phase 5): keep the paper value 0.4, untuned (FedAT is optional).
+  * Planner decision (Phase 5): FedAT stays literal (Eq. 5 mirrored weights, start-up
+    stall) and appears only in the system-heterogeneity block. With 4 clients / 2 tiers
+    the mirrored counts give the slow tier ~0.8 of the global model and the global model
+    is w^0 until the slow tier's first round: a legitimate finding about the method at
+    this scale, documented in the report.
+  * Re-sent updates of cancelled tasks (client reconnects after an outage) are rejected
+    like in the synchronous methods (Strategy.judge_resend default): intra-tier rounds
+    are synchronous, and the tier round that task belonged to has already finished.
   * Intra-tier rounds wait for every connected member of the tier (no timeout, like
     fedavg_wait); a member that disconnects has its task cancelled and the round finishes
     with the others; a tier with no update in a round is skipped (no T_m change). A tier

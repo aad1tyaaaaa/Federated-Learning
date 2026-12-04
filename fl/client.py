@@ -16,6 +16,12 @@ Structure:
 Timing (Unix wall clock, same host clock as the server): recv_done, train_start,
 train_end, upload_start are sent in every UPDATE header (see fl/server.py).
 
+Preemption (SAFA, Phase 5): a TASK with "preempt_task": <id> replaces that task. If it is
+still queued it is skipped; if it is training, training stops before the next step and
+its result is discarded (never sent). HELLO carries "training_task" (the task being
+trained, if any) next to "pending_task" (a finished update awaiting ACK/REJECT), so the
+server knows whether a reconnecting client still has work in progress.
+
 Method state (SCAFFOLD's control variate c_i, see fl/strategies/scaffold.py): HELLO and
 every UPDATE carry a hash of c_i. The new c_i+ is committed only on ACK (discarded on
 REJECT) and persisted to --state-dir (the container's writable layer), so a restarted
@@ -28,6 +34,7 @@ import argparse
 import asyncio
 import json
 import os
+import threading
 import time
 
 import numpy as np
@@ -80,6 +87,9 @@ class Client:
         self.lock = asyncio.Lock()
         self.last_rx = self.last_tx = time.monotonic()
         self.done = asyncio.Event()
+        self.current_task: int | None = None      # task being trained
+        self.abort = threading.Event()             # set to preempt the current training
+        self.skip: set = set()                     # queued task ids that were preempted
         self.state_path = os.path.join(state_dir, f"client_{cid}_ci.npz") if state_dir else None
         self.ci = self._load_state()
 
@@ -129,6 +139,12 @@ class Client:
     async def worker(self) -> None:
         while True:
             header, tensors, recv_done = await self.queue.get()
+            if header["task_id"] in self.skip:
+                self.skip.discard(header["task_id"])
+                log(ev="task_skipped", task=header["task_id"], reason="preempted")
+                continue
+            self.current_task = header["task_id"]
+            self.abort.clear()
             weights, extras = split_extras(tensors)
             set_weights(self.model, weights)
             cfg = header["config"]
@@ -141,9 +157,13 @@ class Client:
                 c = extras["c"]
                 ctx = {"correction": {k: c[k] - self.ci[k] for k in c}}
             t0 = time.time()
-            args = (self.model, self.x, self.y, cfg, header["seed"]) + ((ctx,) if ctx else ())
+            args = (self.model, self.x, self.y, {**cfg, "_stop": self.abort}, header["seed"]) + ((ctx,) if ctx else ())
             stats = await asyncio.to_thread(self.train_fn, *args)
             t1 = time.time()
+            self.current_task = None
+            if stats.get("aborted"):
+                log(ev="training_aborted", task=header["task_id"], n_steps=stats.get("n_steps"))
+                continue
             out = get_weights(self.model)
             up_header = {"type": P.UPDATE, "task_id": header["task_id"],
                          "base_version": header["version"], "round": header["round"],
@@ -184,6 +204,7 @@ class Client:
         self.last_rx = self.last_tx = time.monotonic()
         hello = {"type": P.HELLO, "cid": self.cid, "n_samples": int(len(self.x)),
                  "pending_task": self.outbox["header"]["task_id"] if self.outbox else None,
+                 "training_task": self.current_task,
                  "state_hash": state_hash(self.ci)}
         if not await self._send(hello):
             return False
@@ -202,6 +223,13 @@ class Client:
                 header, tensors, _ = await P.recv(reader, self._progress)
                 kind = header.get("type")
                 if kind == P.TASK:
+                    pre = header.get("preempt_task")
+                    if pre is not None:
+                        if self.current_task == pre:
+                            self.abort.set()
+                        else:
+                            self.skip.add(pre)
+                        log(ev="preempt", task=pre, by=header["task_id"], training=self.current_task == pre)
                     self.queue.put_nowait((header, tensors, time.time()))
                     log(ev="task_received", task=header["task_id"], round=header["round"],
                         version=header["version"], queued=self.queue.qsize())

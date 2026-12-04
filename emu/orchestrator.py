@@ -54,6 +54,7 @@ class OrchestratorError(Exception):
 # Phase 4), so methods are compared at matched wall-clock times. Kept as names here so the
 # orchestrator does not import the engine (host needs only Python 3).
 ASYNC_METHODS = {"fedasync", "fedbuff", "fedat"}
+T_LIM_FACTOR = 1.25   # SAFA's T_lim = 1.25 x slowest predicted healthy task (fl/strategies/safa.py)
 
 
 def sh(cmd: list[str], check=True, timeout=None) -> subprocess.CompletedProcess:
@@ -264,8 +265,14 @@ class Run:
             strat["round_timeout_s"] = self.auto_timeout(strat)
         if strat.get("name") == "scaffold":
             strat.setdefault("num_clients", self.n)
+        if strat.get("name") == "safa" and strat.get("t_lim_s", "auto") == "auto":
+            strat["t_lim_s"] = self.auto_t_lim(strat)
+        if strat.get("name") == "add":
+            self.auto_add(strat)
         self.manifest["eval_set"] = eval_set
         self.manifest["round_timeout_s"] = strat.get("round_timeout_s")
+        if strat.get("name") == "safa":
+            self.manifest["t_lim_s"] = strat.get("t_lim_s")
         return {"run_id": self.run_id, "seed": self.seed, "model": self.cfg.get("model", "mcmahan_cnn"),
                 "listen": f"0.0.0.0:{s.get('port', 7000)}", "min_clients": self.n,
                 "start_file": "/out/control/start", "max_wall_s": s.get("max_wall_s", 3600),
@@ -300,6 +307,37 @@ class Run:
             return fallback
         self.manifest["predicted_round"] = pred
         return round(3 * pred["round_s"], 1)
+
+    def auto_t_lim(self, strat: dict) -> float:
+        """SAFA's round time limit (fl/strategies/safa.py): 1.25x the predicted healthy task
+        time of the slowest client, so an active client can finish within T_lim."""
+        pred = self.predicted_round(strat)
+        if pred is None:
+            fallback = float(self.cfg.get("server", {}).get("smoke_round_timeout_s", 300))
+            self.manifest["warnings"].append(f"t_lim_s=auto without calibration: using {fallback} s")
+            return fallback
+        self.manifest["predicted_round"] = pred
+        return round(T_LIM_FACTOR * max(c["total_s"] for c in pred["clients"]), 1)
+
+    def auto_add(self, strat: dict) -> None:
+        """ADD (fl/strategies/add.py): prior T_i = predicted healthy task time per client;
+        theta_t_s / epsilon_s from theta_rel / eps_rel x the fastest predicted time."""
+        pred = self.predicted_round(strat)
+        rel = {k: strat.pop(k) for k in ("theta_rel", "eps_rel") if k in strat}
+        if pred is None:
+            if strat.get("theta_t_s") in (None, "auto") or strat.get("epsilon_s") in (None, "auto"):
+                raise OrchestratorError("add with theta_t_s/epsilon_s = auto needs a calibration")
+            return
+        self.manifest["predicted_round"] = pred
+        times = [c["total_s"] for c in pred["clients"]]
+        strat.setdefault("prior_times_s", times)
+        t_fast = min(times)
+        if strat.get("theta_t_s", "auto") == "auto":
+            strat["theta_t_s"] = round(float(rel.get("theta_rel", 0.4)) * t_fast, 3)
+        if strat.get("epsilon_s", "auto") == "auto":
+            strat["epsilon_s"] = round(float(rel.get("eps_rel", 0.1)) * t_fast, 3)
+        self.manifest["add"] = {"t_fast_s": t_fast, **rel, "theta_t_s": strat["theta_t_s"],
+                                "epsilon_s": strat["epsilon_s"]}
 
     # ---- containers -------------------------------------------------------------------------
     def common(self, mem: str) -> list[str]:

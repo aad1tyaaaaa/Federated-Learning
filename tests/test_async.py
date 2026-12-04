@@ -232,14 +232,17 @@ class TestFedBuffEngine(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(srv.counters.get("rejected_stale", 0), 0)
         self.assertEqual(len(srv.strategy.base), 3)   # one x_tau per outstanding task
 
-    async def test_cancelled_task_drops_base(self):
+    async def test_cancelled_task_keeps_base_for_resend(self):
+        """Phase 5: a disconnect keeps x_tau (bounded) so a re-sent update can be buffered;
+        a rejected (expired/R1) task drops it."""
         c = acfg("fedbuff", n_min=2)
         srv = Server(c, build_strategy(c["strategy"]))
         a, b = FakeClient(srv, 0, 100), FakeClient(srv, 1, 100)
         a.hello(); b.hello()
         await flush()
         srv.on_disconnect(1, b.token)
-        self.assertEqual(set(srv.strategy.base), {a.tasks()[0]["task_id"]})
+        self.assertEqual(set(srv.strategy.base), {a.tasks()[0]["task_id"], b.tasks()[0]["task_id"]})
+        self.assertEqual(srv.strategy.kept, [b.tasks()[0]["task_id"]])
 
 
 class TestDeferredEval(unittest.IsolatedAsyncioTestCase):

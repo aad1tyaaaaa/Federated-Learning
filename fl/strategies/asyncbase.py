@@ -5,9 +5,12 @@ There are no rounds. Every connected client always has exactly one task:
   * at the start, every connected client gets a task built from the current global model;
   * when a client's update has been processed (accepted, or rejected, e.g. too stale),
     that client immediately gets a new task from the then-current model;
-  * a client that disconnects loses its task (the server cancels it; a late re-send of
-    that update is rejected by the server as stale/late, see fl/strategies/base.py), and
-    gets a new task when it reconnects.
+  * a client that disconnects loses its task (the server cancels it) and gets a new task
+    when it reconnects. If it re-sends the finished update of the cancelled task after
+    reconnecting (outage while training or uploading), that update is judged like any
+    other: accepted with its staleness (staleness-weighted by the method), rejected only
+    by `max_staleness` (judge_resend; planner fix, Phase 5). It is applied, and the
+    client keeps the new task it got at the rejoin.
 So the concurrency is "all connected clients" (FedBuff's concurrency C = number of
 clients; FedAsync's scheduler triggers a client as soon as it is free).
 
@@ -88,6 +91,11 @@ class AsyncStrategy(Strategy):
     on_task_expired = on_task_cancelled
 
     # ---- updates --------------------------------------------------------------------------
+    def judge_resend(self, srv, task: Task) -> Optional[str]:
+        """Re-sent update of a cancelled task: no generic rejection; validate() applies
+        max_staleness like for every update."""
+        return None
+
     @staticmethod
     def staleness(srv, upd: Update) -> int:
         return int(srv.version - upd.task.base_version)

@@ -28,6 +28,16 @@ def read_eval(run):
             [float(r["accuracy"]) for r in rows])
 
 
+def read_mb(run):
+    """(cumulative MB down + up at each evaluated version's commit, accuracy); runs from
+    before Phase 5 have no byte columns -> ([], [])."""
+    with open(os.path.join(run, "eval.csv")) as f:
+        rows = sorted(csv.DictReader(f), key=lambda r: int(r["version"]))
+    rows = [r for r in rows if r.get("bytes_down") not in (None, "")]
+    return ([(int(r["bytes_down"]) + int(r["bytes_up"])) / 1e6 for r in rows],
+            [float(r["accuracy"]) for r in rows])
+
+
 def read_events(run):
     with open(os.path.join(run, "events.jsonl")) as f:
         return [json.loads(l) for l in f]
@@ -99,11 +109,16 @@ def single(run, out):
     fig.savefig(out, dpi=110)
 
 
-def overlay(runs, out, labels=None, title=None, budget=None, ylabel="accuracy"):
+def overlay(runs, out, labels=None, title=None, budget=None, ylabel="accuracy", x="time"):
     """Accuracy vs wall clock of several runs, drawn as steps (the accuracy-time area of
-    fl/metrics.py integrates exactly this curve up to the budget)."""
+    fl/metrics.py integrates exactly this curve up to the budget). x="mb": accuracy vs
+    cumulative traffic (MB down + up, all clients, incl. method extras; planner, Phase 5)."""
     fig, ax = plt.subplots(figsize=(9, 5))
     for i, r in enumerate(runs):
+        if x == "mb":
+            mb, acc = read_mb(r)
+            ax.step(mb, acc, where="post", marker="o", ms=2.5, label=labels[i] if labels else label(r))
+            continue
         t, _, acc = read_eval(r)
         if budget and t and t[-1] < budget:
             t, acc = t + [budget], acc + [acc[-1]]  # held until the budget
@@ -111,7 +126,8 @@ def overlay(runs, out, labels=None, title=None, budget=None, ylabel="accuracy"):
     if budget:
         ax.axvline(budget, color="0.5", lw=0.8, ls="--")
         ax.set_xlim(0, budget * 1.02)
-    ax.set(xlabel="wall-clock time since start (s)", ylabel=ylabel)
+    ax.set(xlabel="cumulative traffic, MB (down + up)" if x == "mb" else "wall-clock time since start (s)",
+           ylabel=ylabel)
     if title:
         ax.set_title(title, fontsize=10)
     ax.grid(alpha=0.3)
@@ -128,12 +144,13 @@ def main():
     ap.add_argument("--title")
     ap.add_argument("--budget", type=float)
     ap.add_argument("--ylabel", default="accuracy")
+    ap.add_argument("--x", choices=("time", "mb"), default="time")
     a = ap.parse_args()
     if len(a.runs) == 1 and not a.labels:
         single(a.runs[0], a.out or os.path.join(a.runs[0], "plot.png"))
     else:
         overlay(a.runs, a.out or "comparison.png", a.labels.split(",") if a.labels else None,
-                a.title, a.budget, a.ylabel)
+                a.title, a.budget, a.ylabel, a.x)
 
 
 if __name__ == "__main__":
