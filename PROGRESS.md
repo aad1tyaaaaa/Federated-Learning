@@ -1248,3 +1248,53 @@ run would corrupt timings without ever tripping QC.
 3. Add a per-batch iperf3 throughput spot-check so a shaping shortfall can never again pass
    `links.verify()` silently?
 4. Re-run Phase 0 on the dev laptop with the new burst before any final runs - confirm green.
+
+## Phase 6B first attempt on the VM: two blockers (2026-12-04)
+
+Started `final_tuning_data` on the target VM (calibration 1a03d796d6b6, t_ref 91.03 ms,
+homogeneous ok=True err [0.2, -0.2, 1.2, -4.0] %). The data block is the only block whose
+scenario is homogeneous-only, so it is the only one the VM can calibrate for. All 6 cells
+failed within ~20 s each. Two independent causes.
+
+**Blocker 1 (REPO BUG, affects every host): `final_tuning_data.toml` never set mu.**
+
+    ValueError: fedprox needs mu (the paper's grid: 0.001, 0.01, 0.1, 1)
+
+The four cells are named fedprox_mu0.001 ... fedprox_mu1 but their [cells.set] blocks only
+set "strategy.name" = "fedprox"; the resolved config had no mu key at all. The other two
+tuning batches are correctly parameterised (async sets alpha/p/rho/buffer_size/server_lr,
+dyn sets theta_rel/eps_rel/lag_tolerance), so the defect is isolated to this file. It would
+fail identically on the dev laptop; the final batches have never been run, so it was never
+caught. FIXED here: "strategy.mu" added to each of the four cells, verified by re-parsing
+the TOML.
+
+**Blocker 2 (VM): link verification fails, every RTT inflated by a near-constant offset.**
+
+    c0 RTT 20.913 ms, expected ~10.0    (+10.9)
+    c1 RTT 32.026 ms, expected ~20.0    (+12.0)
+    c2 RTT 52.754 ms, expected ~40.0    (+12.8)
+    c3 RTT 93.962 ms, expected ~80.0    (+14.0)
+    c0 up UDP 83.44 Mbit/s, expected ~100.00
+
+Not proportional: an additive ~11-14 ms per client. Phase 0's egress-only netem check on
+this same host was accurate (100 ms -> 101.9 ms RTT, +1.9; chain 50 -> 53.6, +3.6), and the
+orchestrator's links differ from it by applying netem on BOTH eth0 (up) and ifb0 (down), so
+the ingress/ifb path is the prime suspect. Phases 3-5 ran DEV comparisons on moderate and
+harsh networks on the dev laptop with this same code and passed verification, so this is
+judged VM-specific rather than a links.py defect - not re-measured on bare metal here.
+
+This is consistent with the Phase 6A finding: coarse/jittery virtualised timers. The same
+root cause breaks cgroup CPU throttling (89.2 % spread at quota 0.25 vs 2.2 % unthrottled)
+and now, apparently, netem scheduling on the ifb path.
+
+**Conclusion.** The VM cannot run Phase 6B: not the system/dynamicity/combined blocks
+(calibration), and not even the data block (link verification). Recommendation stands -
+run the final matrix on the dev laptop. Before doing so, on the dev laptop:
+  1. git pull (mu fix + tbf burst fix)
+  2. re-run `bash scripts/phase0_all.sh` to confirm the new tbf burst keeps it green
+  3. run `final_tuning_data` and confirm the four fedprox cells now start
+
+**Open question added for the planner:** should `links.verify()` gain an achieved-throughput
+check (iperf3) in addition to its tc-config readback? Phase 6A found a link running at 55 %
+of its configured rate that passed verification; the RTT inflation above was caught only
+because verify does measure RTT.

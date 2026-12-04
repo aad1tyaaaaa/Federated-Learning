@@ -20,6 +20,7 @@ group = "tuning"
 "scenario.alpha" = 0.1
 "strategy.client.local_steps" = 100
 "strategy.name" = "fedprox"
+"strategy.mu" = 0.001
 
 [[cells]]
 id = "fedprox_mu0.01"
@@ -36,6 +37,7 @@ group = "tuning"
 "scenario.alpha" = 0.1
 "strategy.client.local_steps" = 100
 "strategy.name" = "fedprox"
+"strategy.mu" = 0.01
 
 [[cells]]
 id = "fedprox_mu0.1"
@@ -52,6 +54,7 @@ group = "tuning"
 "scenario.alpha" = 0.1
 "strategy.client.local_steps" = 100
 "strategy.name" = "fedprox"
+"strategy.mu" = 0.1
 
 [[cells]]
 id = "fedprox_mu1"
@@ -68,6 +71,7 @@ group = "tuning"
 "scenario.alpha" = 0.1
 "strategy.client.local_steps" = 100
 "strategy.name" = "fedprox"
+"strategy.mu" = 1
 
 [[cells]]
 id = "scaffold"
