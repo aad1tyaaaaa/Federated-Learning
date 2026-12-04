@@ -566,3 +566,215 @@ as specified.
 3. QC thresholds for the target (max_host_cpu 1.0 core, 10 % of rounds > 1.07×): keep, or
    re-derive from an idle baseline on the target host?
 
+## Phase 4: system-heterogeneity methods: FedAsync, FedBuff, FedAT (2026-12-04)
+
+**Goal:** FedAsync and FedBuff (FedAT optional) from their original papers on the same
+engine, async plumbing (matched-time evaluation, staleness and per-client contribution
+stats), dev-laptop tuning (TUNING) and a dev comparison against FedAvg / fedavg_wait (DEV,
+not for the report). Worked unattended overnight; judgment calls are listed under
+"Decisions made unattended".
+
+**Planner decisions on the Phase 3 questions, applied**
+1. c0 slower than calibrated: diagnosed on the dev laptop (4C/8T, SMT pairs 0/4, 1/5, 2/6,
+   3/7). Placement put clients on CPUs 0-3 and the server + its eval threads + every tc
+   sidecar on 4-7, so **every** client shares its physical core with server-side work, and
+   c0 is also on cpu0, which takes most IRQs (cpu0 ≈ 4.8 M, cpu4 ≈ 3.6 M, cpu3 ≈ 0.01 M
+   since boot). Calibration benchmarks run while the server side is idle, so the in-run
+   slowdown is worst for c0 and best for c3 (cleanest core), as observed.
+   Fix (`emu/host_profile.placement`): with > n_clients usable physical cores (already the
+   rule) the server, its eval threads and the sidecars (they use the server cpuset) get
+   whole physical cores no client uses; this is now checked, and the result lists
+   `clients_sharing_server_core` and warns whenever any client shares a physical core with
+   the server side (`placement` in every manifest; per-run report.md shows it). On the dev
+   laptop all four clients share (warning recorded in every run); nothing else changed
+   there. New test `tests/test_placement.py` (5C/8C/6C-no-SMT → no sharing; 4C/8T →
+   [0,1,2,3] + warning).
+2. Recorded: in the final matrix the data-heterogeneity block uses **K = 100** local steps
+   (K = 25 gives too little client drift for FedProx/SCAFFOLD/FedNova to matter), and mu is
+   re-tuned at K = 100 on the target. Nothing run now.
+3. QC thresholds (max_host_cpu 1.0 core, > 10 % of rounds > 1.07×) kept for the target.
+
+**Built**
+- 4a FedAsync (`fl/strategies/fedasync.py`, Xie et al. 2019, Algorithm 1): x_t = (1 − a_t)
+  x_{t−1} + a_t x_new, a_t = a·s(t − tau) with t = the server's version when the update is
+  processed and tau = the task's base version. Staleness functions constant, polynomial
+  (t − tau + 1)^(−p), hinge (1 if t − tau ≤ b else 1/(h(t − tau − b) + 1)); defaults
+  polynomial p = 0.5, a = 0.6, rho = 0.005, hinge h = 10, b = 4 (the paper's CNN setting,
+  checked against the arXiv text). Client regularizer (rho/2)‖w − x_tau‖² via the FedProx
+  proximal path. Mixing in float64 per tensor, stored float32 (a = 1 → exactly x_new).
+  Fixed K local steps (the paper's H, not drawn), no alpha decay, optional `max_staleness`.
+- 4b FedBuff (`fl/strategies/fedbuff.py`, Nguyen et al. 2022, Algorithm 1): the server keeps
+  x_tau of every outstanding task, computes Delta = y − x_tau (client sends y, same bytes),
+  buffer += Delta/√(1 + staleness); at K_buf updates x ← x + eta_g·buffer/K_buf, clear.
+  K_buf = 2 (4 clients), eta_g = 1, plain server SGD, no momentum, no DP clipping/noise.
+  A partially filled buffer at the budget is discarded (`buffer_discarded` in the summary).
+- Shared async base (`fl/strategies/asyncbase.py`): no rounds; every connected client
+  always has one task; re-tasked as soon as its update is processed (accepted or rejected);
+  rejoin → new task; `max_staleness` (default none) rejects as `stale` with a log line;
+  `max_versions` optional stop. Sync-only parameters (rounds, round_timeout_s, ...) are
+  refused, so async configs use `configs/p4/async.toml`.
+- 4c FedAT (optional, done; `fl/strategies/fedat.py`, Chai et al. SC'21, Algorithm 2):
+  profiling round (one full training task per client from w⁰; measured dispatch → receive
+  latency; updates not aggregated, since Algorithm 2 starts every tier model at w⁰ with
+  T = 0) → `n_tiers` = 2 equal tiers by latency; synchronous n_k-weighted FedAvg inside a
+  tier (waits for connected members, no timeout); after each tier round T_m += 1 and the
+  global model = Σ_m (T_{M+1−m}/T) w_tier_m (Eq. 5, mirrored counts: rarely updating tiers
+  weigh more); each tier round starts from the latest global model. Local constraint
+  (lambda/2)‖w − w‖² with lambda = 0.4 (see open questions). Static tiers, full
+  participation inside a tier, no compression.
+- 4d plumbing: server `eval_min_interval_s` (orchestrator default 10 s for async methods;
+  the p4 configs set 10 s for every arm) now evaluates a skipped version once the interval
+  has passed, so async runs get an evaluation about every 10 s of wall clock (matched
+  times across methods) plus the final model. `summary.metrics.staleness` (mean / p50 /
+  p95 / max, overall and per client), `metrics.rejected_by_reason`, accepted updates per
+  client; run report.md and the batch ledger/report show them.
+- Batch QC for async runs (no round_s): per-task turnaround / the client's own p25,
+  flagged when > 10 % of tasks exceed 1.25× (see decisions), with the per-client count.
+- `emu.freeze` writes an async block (FedAsync a, FedBuff eta_g, with the grid) into
+  `configs/frozen.toml` between markers, keeping the Phase 3 sections (and vice versa).
+- Placement report/warning (planner decision 1, above).
+- 4e tests: 87 → 106 (`tests/test_async.py`, `tests/test_placement.py`, async QC test):
+  staleness functions and mixing by hand; a = 1 + constant + one client = replace the
+  model (bit-exact); two-client mixing with a stale update by hand (down-weighted, not
+  rejected); max_staleness rejects as stale and re-tasks; rejoin re-tasks; FedBuff flushes
+  exactly every K_buf with 1/√(1+s) scaling by hand; K_buf = N, zero staleness, eta_g = 1 ≡
+  uniform FedAvg (atol 1e-6); x_tau dropped on cancel; seeds = derive_seed(run_seed, cid, k)
+  for both methods; deferred eval; FedAsync and FedBuff end to end over TCP; FedAT Eq. 5
+  weights, tiering, and the global model by hand over three tier rounds.
+
+**Commands**
+```
+sg docker -c 'python3 -m emu.batch configs/batches/p4_check.toml --accept-warnings'       # CHECK, 90-120 s
+sg docker -c 'python3 -m emu.batch configs/batches/p4_tuning.toml --accept-warnings'      # TUNING, 5 cells
+python3 -m emu.freeze results/batches/p4_tuning                                           # async block
+sg docker -c 'python3 -m emu.batch configs/batches/p4_dev_compare.toml --accept-warnings' # DEV, 10 cells
+```
+All: stable network, alpha 0.5, K = 25, lr 0.05, batch 32, 600 s budget, eval on val (≥ 10 s
+cadence), target 0.70, seed 0, calibration `1394ca20b6ab` (homogeneous/mild/severe presets
+all within tolerance). Ledgers, reports and accuracy-vs-wall-clock plots:
+`results/batches/p4_{tuning,dev}/` (`plot_*.png`).
+
+**Check runs (CHECK):** FedAsync 41 commits / 90 s, FedBuff 23 flushes from 46 updates, both
+end to end in containers. FedAT (120 s): profiling took 83.5 s (c3's first task includes
+start-up), tiers [[0,1],[2,3]], then 4 fast-tier commits with weights [0, 1] (the slow tier
+had not updated) → the global model stayed w⁰ (literal Eq. 5; see DEV).
+
+**Tuning (TUNING, stable / severe / α 0.5, seed 0)**
+
+| cell | area / 600 s | final val | t → 0.70 (s) | versions | accepted (c0/c1/c2/c3) | staleness mean / p95 / max |
+|---|---|---|---|---|---|---|
+| FedAsync a = 0.6 | 0.7026 | 0.7954 | 157.1 | 306 | 169/83/36/18 | 2.98 / 15 / 21 |
+| FedAsync a = 0.9 | 0.7040 | 0.8110 | 108.7 | 309 | 169/87/37/16 | 2.93 / 16 / 25 |
+| FedBuff eta_g = 1.0 | **0.7407** | 0.8234 | 75.8 | 162 | 179/90/37/18 | 1.47 / 7 / 11 |
+| FedBuff eta_g = 0.5 | 0.7048 | 0.7836 | 150.1 | 162 | 178/91/38/18 | 1.48 / 8 / 12 |
+| FedAvg (reference) | 0.5625 | 0.7312 | 412.3 | 13 | 14/14/13/13 | 0 |
+
+- Frozen (`configs/frozen.toml`, async block): **FedAsync a = 0.6** (0.6 and 0.9 tie within
+  0.002 area; ties go to the planner default), polynomial p = 0.5, rho = 0.005; **FedBuff
+  eta_g = 1.0**, K_buf = 2.
+- Host load 0.38–0.50 cores (idle) in every run. All four async runs are flagged by the async
+  QC; every flagged task is c0's (35–42 of ~170), see "Failed / caveats".
+
+**DEV comparison (DEV, not for the report; stable, α 0.5, K = 25, 600 s, seed 0)**
+
+| system | method | area | final val | t → 0.70 (s) | acc @100/200/300 s | versions | accepted c0/c1/c2/c3 | staleness mean/p95/max | MB down | QC |
+|---|---|---|---|---|---|---|---|---|---|---|
+| mild | FedAvg | 0.6321 | 0.7820 | 267.4 | 0.444/0.639/0.705 | 21 | 21/21/21/21 | 0 | 586 | ok |
+| mild | fedavg_wait | 0.6345 | 0.7820 | 264.1 | 0.444/0.639/0.705 | 21 | 22/22/21/21 | 0 | 586 | ok |
+| mild | FedAsync | 0.7369 | 0.8210 | 136.3 | 0.696/0.751/0.779 | 379 | 169/131/53/26 | 2.96/13/15 | 2549 | ok |
+| mild | FedBuff | **0.7613** | 0.8190 | 76.3 | 0.720/0.759/0.791 | 199 | 178/139/55/27 | 1.49/6/8 | 2682 | ok |
+| mild | FedAT | 0.5415 | 0.7260 | 476.1 | 0.365/0.521/0.607 | 145 | 123/123/24/24 | 0.75/5/6 | 1983 | ok |
+| severe | FedAvg | 0.5612 | 0.7312 | 414.8 | 0.327/0.473/0.639 | 13 | 14/14/13/13 | 0 | 373 | ok |
+| severe | fedavg_wait | 0.5627 | 0.7312 | 413.6 | 0.327/0.473/0.639 | 13 | 14/14/13/13 | 0 | 373 | ok |
+| severe | FedAsync | 0.6972 | 0.7970 | 146.2 | 0.537/0.680/0.762 | 308 | 171/84/36/17 | 2.96/15/23 | 2076 | c0 33/304 |
+| severe | FedBuff | **0.7414** | 0.8336 | 96.8 | 0.715/0.743/0.765 | 161 | 176/91/37/19 | 1.49/7/12 | 2176 | c0 44/319 |
+| severe | FedAT | 0.4652 | 0.6938 | 569.9 | 0.165/0.445/0.531 | 90 | 77/76/16/16 | 0.72/5/5 | 1251 | ok |
+
+Per-client staleness (mean): FedAsync severe c0 0.8, c1 2.7, c2 7.4, c3 16.7; FedBuff severe
+0.4 / 1.3 / 3.8 / 8.2. Idle time per task (median): FedAvg c0 38 s, c1 35 s, c2 22 s, c3
+0.07 s (severe); async methods ≤ 0.05 s for every client.
+
+Explanation:
+- **Sync methods are straggler-bound.** Every FedAvg round waits for c3 (severe: 41.9 s
+  rounds, 13 versions; mild: 27.4 s, 21 versions); the fast clients sit idle 60–90 % of the
+  time. **FedAvg ≡ fedavg_wait** here (identical accuracy per version): on stable links
+  nobody disconnects and c3 always answers inside the 3× timeout, so the timeout never fires.
+  The difference can only show with outages (Phase 5 dynamics / harsh preset).
+- **Async methods use the idle time.** FedAsync/FedBuff accept 300–400 updates in the
+  same 600 s (5–7× the sync total) and reach 0.70 in 76–146 s instead of 264–415 s;
+  area +0.10 to +0.18 over FedAvg. The price is ~4–7× the bytes (every update is a full
+  model each way), and contributions skewed towards fast clients (c0 ≈ 10× c3 in severe).
+  With α = 0.5 that skew did not hurt here: final accuracy is still above FedAvg's.
+- **FedBuff > FedAsync** on both presets (0.761 vs 0.737 mild, 0.741 vs 0.697 severe). A
+  buffer of 2 averages two updates before the model moves (less variance), the version
+  advances half as fast so staleness halves (mean 1.5 vs 3.0; p95 7 vs 15), and the
+  1/√(1+s) scaling is milder than the FedAsync mixing with a = 0.6, where one noisy single-
+  client update moves 60 % of the model (visible as the larger dips in the FedAsync curves).
+  From mild to severe, FedAsync loses more (0.737 → 0.697) than FedBuff (0.761 → 0.741),
+  because c3's very stale updates (p95 15–23 versions) are still
+  mixed in with weight a/√(s+1) ≈ 0.13–0.15.
+- **FedAT is last**, for two reasons that follow from the paper's own rules with 2 tiers:
+  (1) start-up: the profiling round waits for c3 (~80 s), and by Eq. 5 the fast tier has
+  weight T_slow/T = 0 until the slow tier's first round, so the global model is w⁰ until
+  ~115 s (severe); (2) mirrored counts give the slow tier the weight of the fast tier's
+  count: with a 5:1 round ratio the slow tier model gets ≈ 0.83 of the global model for the
+  whole run, so the global model mostly moves at the slow tier's pace (one update ≈ 45 s in
+  severe), while the fast tier's 75 rounds contribute ≈ 17 % and each restarts from that
+  slow-dominated model. lambda = 0.4 (paper value, untuned) also slows local progress. With
+  the paper's 5 tiers and many clients the mirroring is less extreme; with 4 clients it
+  behaves like a slow, slow-tier-weighted FedAvg.
+- Caveat: achieved slowdowns under load exceed the calibrated ones in every arm (severe
+  c3 9.4–12.8× vs 8×; mild c3 4.8–7.4× vs 4×; recorded per run), worst in the sync runs
+  where all four clients compute at the same moment. Same host and calibration for all
+  arms (rule 8), and DEV only.
+
+**Decisions made unattended**
+1. Async QC: the Phase 3 rule needs round times, which async runs don't have. I used
+   per-task turnaround divided by the client's own p25 (first task skipped), and a 1.25×
+   factor instead of 1.07×: in the CHECK runs, with an idle host (0.38 cores), c0's
+   turnaround varied 10–40 % because its SMT sibling runs server/sidecar work. The flag
+   text names the clients. Sync QC is unchanged (planner: keep thresholds).
+2. Even at 1.25× all severe async runs are flagged, always and only because of c0, with an
+   idle host (0.38–0.43 cores). Flagged rows were kept and not rerun: it is the decision-1
+   placement effect (cpu0 IRQs + server/sidecars on its sibling), the same in every async arm,
+   and DEV/TUNING only. Mild async runs pass.
+3. Tie rule for the async grids: same area tolerance as Phase 3 (0.002), ties go to the
+   planner default (a = 0.6, eta_g = 1.0). FedAsync a was such a tie (0.7026 vs 0.7040).
+4. A FedAvg reference cell was added to the tuning batch (not requested; context only).
+5. Every Phase 4 arm (sync too) uses `eval_min_interval_s = 10` so all curves have the same
+   sampling rule; sync rounds are ≥ 27 s, so their evaluations are unaffected.
+6. FedAT: literal Eq. 5 (a tier weighted 0 until its mirror tier updates), profiling
+   updates not aggregated, 2 equal tiers, static tiers, lambda = 0.4 from the paper.
+7. Seeds: async tasks use the existing derive_seed(run_seed, cid, k), k = the client's task
+   count. Paired across methods per client task index, not per global step (async methods
+   have none).
+8. Async configs live in `configs/p4/async.toml` (no sync parameters); the strategies refuse
+   rounds/round_timeout_s rather than silently ignoring them.
+
+**Failed / caveats**
+- No failed or invalid attempts in TUNING/DEV (host load 0.37–0.50 cores throughout).
+- c0 placement noise in async runs (decisions 1-2). On the target with > 4 physical cores
+  the server side gets its own cores, and the flag should disappear; if not, it is real.
+- A cancelled task's re-sent update (client reconnects) is still rejected by the server's
+  generic rule (stale/late), also for async methods. That cannot happen on stable links. On
+  harsh links an async method loses that one update (the client is re-tasked).
+
+**Deviations**
+- FedAsync scheduler: re-task immediately instead of the paper's periodic trigger; fixed
+  H = K. FedBuff: K_buf = 2, eta_g = 1, no momentum, no DP (all per the prompt).
+- FedAT: no compression, no re-tiering, full participation inside tiers, profiling by one
+  training task.
+
+**Open questions for the planner**
+1. FedAT lambda: the paper reports lambda = 0.4 (from a summarized part of the arXiv text,
+   not checked verbatim). It is 400× the frozen FedProx mu. Tune it like mu (grid on val),
+   or keep the paper value?
+2. FedAT with 4 clients / 2 tiers is dominated by Eq. 5's mirrored counts and its start-up
+   stall. Keep it literal for the final matrix (and say so in the report), or drop it as
+   optional?
+3. The async methods send 4–7× the bytes of FedAvg in the same budget. Should the final
+   matrix also report accuracy per MB (time-to-target and area already in), or a
+   byte-matched comparison?
+4. Async arms see per-client contributions skewed ~10:1 towards fast clients. Add an
+   α = 0.1 async cell on the target to show the fast-client data bias, or leave it to the
+   data block?

@@ -83,7 +83,9 @@ profile, so dev benchmarks are not representative.
   weight updates, so synchronous (FedAvg/FedProx/SCAFFOLD/FedNova/ADD), asynchronous
   (FedAsync), and semi-asynchronous (SAFA/FedBuff/FedAT) methods share one engine.
 - Implemented (`fl/strategies/`): `fedavg` (3x-healthy-round safety timeout + min_clients),
-  `fedavg_wait` (no timeout: the straggler-cost baseline), `fedprox`, `scaffold`, `fednova`.
+  `fedavg_wait` (no timeout: the straggler-cost baseline), `fedprox`, `scaffold`, `fednova`,
+  `fedasync`, `fedbuff`, `fedat` (async: `fl/strategies/asyncbase.py`; eval every >= 10 s of
+  wall clock by default, staleness stats in every summary).
   Each docstring has the paper's equations and every engine-specific choice.
 - Method state that travels with the model (SCAFFOLD controls) uses extra tensors in the
   same frames and is counted separately in traffic stats.

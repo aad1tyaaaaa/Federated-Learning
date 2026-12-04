@@ -111,9 +111,9 @@ their bytes separately (`summary.traffic.extra_*`).
 | FedNova (`fednova`) | as FedAvg | x − tau_eff Σ p_i (x − y_i)/tau_i (vanilla SGD); equal K ≡ FedAvg |
 | ADD | sync round, deadline adapted per round | updates after deadline rejected |
 | SAFA | semi-async: round ends when a quorum fraction arrives | lag-tolerant caching, staleness bound; stale clients forced to resync |
-| FedAsync | on every update | alpha·s(staleness) mixing |
-| FedBuff | every K buffered updates | staleness-weighted buffer average |
-| FedAT | tiered: sync within tier, async across tiers | tier weighting |
+| FedAsync (`fedasync`) | async: every accepted update is a commit; each client re-tasked at once | x ← (1 − a_t) x + a_t x_new, a_t = a·s(t − tau) (constant / polynomial / hinge); client adds rho (w − x_tau) (FedProx path); optional max_staleness |
+| FedBuff (`fedbuff`) | async: flush every K_buf accepted updates | buffer += (1/√(1+staleness))·(y − x_tau); x ← x + eta_g·buffer/K_buf; server keeps x_tau per task |
+| FedAT (`fedat`) | profiling round → latency tiers; sync FedAvg inside a tier, tiers commit asynchronously | global = Σ_m (T_{M+1−m}/T)·w_tier_m (Eq. 5); client (lambda/2)‖w − w‖² (FedProx path); no compression |
 
 Each implementation follows its original paper. The equations and every engine-specific
 choice (what the paper leaves open or what our engine changes) are in the strategy's
